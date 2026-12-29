@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal Device Renaming — ระบบจัดการและเปลี่ยนชื่ออุปกรณ์เครือข่าย</title>
+
+  <meta name="description" content="ระบบจัดการและเปลี่ยนชื่ออุปกรณ์เครือข่ายครบทุกประเภท (Universal Device Renaming) แยก Device ID คงที่ออกจาก Display Name พร้อมอัปเดตทุกหน้าอัตโนมัติและประวัติค้นหาย้อนหลัง" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232563eb%27/%3E%3Crect x=%276%27 y=%277%27 width=%2720%27 height=%277%27 rx=%272%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272%27/%3E%3Crect x=%276%27 y=%2718%27 width=%2720%27 height=%277%27 rx=%272%27 fill=%27none%27 stroke=%27white%27 stroke-width=%272%27/%3E%3Cline x1=%2716%27 y1=%2714%27 x2=%2716%27 y2=%2718%27 stroke=%27white%27 stroke-width=%272%27/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+
+    /* ===== Design Tokens (Light & Dark) ===== */
+    :root {
+      --background: #f4f6f9;
+      --content: #f8fafc;
+      --card: #ffffff;
+      --border: #dfe4ec;
+      --card-border: #e5eaf1;
+      --foreground: #0f172a;
+      --muted-foreground: #526075;
+      --placeholder: #8090a6;
+      --code-foreground: #1d4ed8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --success: #15803d;
+      --warning: #b45309;
+      --error: #dc2626;
+      color-scheme: light;
+    }
+    html[data-theme="dark"] {
+      --background: #0c111d;
+      --content: #111827;
+      --card: #151c2c;
+      --border: #263147;
+      --card-border: #1f293d;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --placeholder: #64748b;
+      --code-foreground: #60a5fa;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #f1f5f9;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --error: #f87171;
+      color-scheme: dark;
+    }
+
+    /* ===== Base Reset ===== */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "IBM Plex Sans Thai", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background-color: var(--background);
+      color: var(--foreground);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { background: transparent; border: none; padding: 0; }
+    table { border-collapse: collapse; border-spacing: 0; width: 100%; }
+    h1, h2, h3, p { margin: 0; }
+    svg { display: inline-block; vertical-align: middle; }
+
+    /* ===== Standalone Utility Classes ===== */
+    .antialiased { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    .hidden { display: none !important; }
+    .block { display: block; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .grid { display: grid; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-1 { flex: 1 1 0%; }
+    .shrink-0 { flex-shrink: 0; }
+    .items-center { align-items: center; }
+    .items-start { align-items: flex-start; }
+    .justify-between { justify-content: space-between; }
+    .justify-center { justify-content: center; }
+    .justify-end { justify-content: flex-end; }
+    .self-start { align-self: flex-start; }
+    .align-top { vertical-align: top; }
+
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .col-span-2 { grid-column: span 2 / span 2; }
+
+    .gap-1 { gap: 0.25rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+
+    .space-y-0\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.125rem; }
+    .space-y-1 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem; }
+    .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem; }
+    .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
+    .space-y-2\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.625rem; }
+    .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
+    .space-y-3\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.875rem; }
+    .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
+
+    .relative { position: relative; }
+    .absolute { position: absolute; }
+    .fixed { position: fixed; }
+    .left-0 { left: 0; }
+    .right-0 { right: 0; }
+    .left-4 { left: 1rem; }
+    .right-4 { right: 1rem; }
+    .bottom-4 { bottom: 1rem; }
+    .z-40 { z-index: 40; }
+    .z-50 { z-index: 50; }
+
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .ml-1 { margin-left: 0.25rem; }
+    .mr-1 { margin-right: 0.25rem; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-1\.5 { margin-top: 0.375rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-2 { margin-bottom: 0.5rem; }
+
+    .p-1 { padding: 0.25rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .pb-1 { padding-bottom: 0.25rem; }
+    .pb-2 { padding-bottom: 0.5rem; }
+    .pb-3 { padding-bottom: 0.75rem; }
+
+    .w-3 { width: 0.75rem; }
+    .h-3 { height: 0.75rem; }
+    .w-3\.5 { width: 0.875rem; }
+    .h-3\.5 { height: 0.875rem; }
+    .w-4 { width: 1rem; }
+    .h-4 { height: 1rem; }
+    .w-8 { width: 2rem; }
+    .h-8 { height: 2rem; }
+    .w-fit { width: fit-content; }
+    .w-full { width: 100%; }
+    .min-h-screen { min-height: 100vh; }
+    .min-w-0 { min-width: 0; }
+    .min-w-max { min-width: max-content; }
+    .min-w-\[180px\] { min-width: 180px; }
+    .min-w-\[200px\] { min-width: 200px; }
+    .min-w-\[680px\] { min-width: 680px; }
+    .min-w-\[760px\] { min-width: 760px; }
+    .max-w-\[130px\] { max-width: 130px; }
+    .max-w-\[160px\] { max-width: 160px; }
+    .max-w-sm { max-width: 24rem; }
+    .max-w-lg { max-width: 32rem; }
+    .max-w-xl { max-width: 36rem; }
+    .max-w-7xl { max-width: 80rem; }
+    .max-h-80 { max-height: 20rem; }
+    .max-h-\[90vh\] { max-height: 90vh; }
+
+    .overflow-x-auto { overflow-x: auto; }
+    .overflow-y-auto { overflow-y: auto; }
+    .whitespace-nowrap { white-space: nowrap; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .text-xs { font-size: 0.75rem; line-height: 1.45; }
+    .text-sm { font-size: 0.875rem; line-height: 1.5; }
+    .text-base { font-size: 1rem; line-height: 1.5; }
+    .text-lg { font-size: 1.125rem; line-height: 1.4; }
+    .font-normal { font-weight: 400; }
+    .font-medium { font-weight: 500; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .tracking-tight { letter-spacing: -0.015em; }
+    .text-left { text-align: left; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .line-through { text-decoration: line-through; }
+
+    .border { border-width: 1px; border-style: solid; border-color: var(--border); }
+    .border-t { border-top-width: 1px; border-top-style: solid; border-color: var(--border); }
+    .border-b { border-bottom-width: 1px; border-bottom-style: solid; border-color: var(--border); }
+    .border-dashed { border-style: dashed; }
+    .border-collapse { border-collapse: collapse; }
+    .border-transparent { border-color: transparent; }
+    .border-\[var\(--border\)\] { border-color: var(--border); }
+    .border-\[var\(--primary\)\] { border-color: var(--primary); }
+
+    .rounded { border-radius: 0.25rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-full { border-radius: 9999px; }
+
+    .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.14), 0 8px 10px -6px rgba(0, 0, 0, 0.08); }
+    .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.28); }
+    html[data-theme="dark"] .shadow-xl { box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.35); }
+    html[data-theme="dark"] .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65); }
+
+    .bg-transparent { background-color: transparent; }
+    .bg-\[var\(--background\)\] { background-color: var(--background); }
+    .bg-\[var\(--content\,var\(--background\)\)\] { background-color: var(--content); }
+    .bg-\[var\(--primary\)\] { background-color: var(--primary); }
+    .bg-\[color-mix\(in_srgb\,var\(--primary\)_6\%\,transparent\)\] { background-color: color-mix(in srgb, var(--primary) 6%, transparent); }
+    .bg-\[color-mix\(in_srgb\,var\(--error\)_10\%\,transparent\)\] { background-color: color-mix(in srgb, var(--error) 10%, transparent); }
+    .bg-\[color-mix\(in_srgb\,var\(--success\)_12\%\,transparent\)\] { background-color: color-mix(in srgb, var(--success) 12%, transparent); }
+
+    .text-\[var\(--foreground\)\] { color: var(--foreground); }
+    .text-\[var\(--muted-foreground\)\] { color: var(--muted-foreground); }
+    .text-\[var\(--primary\)\] { color: var(--primary); }
+    .text-\[var\(--primary-foreground\)\] { color: var(--primary-foreground); }
+    .text-\[var\(--code-foreground\,var\(--primary\)\)\] { color: var(--code-foreground); }
+    .text-\[var\(--success\)\] { color: var(--success); }
+    .text-\[var\(--warning\)\] { color: var(--warning); }
+    .text-\[var\(--error\)\] { color: var(--error); }
+
+    .accent-\[var\(--primary\)\] { accent-color: var(--primary); }
+    .placeholder\:text-\[var\(--placeholder\,var\(--muted-foreground\)\)\]::placeholder { color: var(--placeholder); }
+
+    .cursor-pointer { cursor: pointer; }
+    .select-none { user-select: none; }
+    .pointer-events-none { pointer-events: none; }
+    .pointer-events-auto { pointer-events: auto; }
+    .outline-none { outline: none; }
+    .transition-colors { transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease; }
+
+    .hover\:bg-\[var\(--background\)\]:hover { background-color: var(--background); }
+    .hover\:bg-\[color-mix\(in_srgb\,var\(--primary\)_4\%\,transparent\)\]:hover { background-color: color-mix(in srgb, var(--primary) 4%, transparent); }
+    .hover\:border-\[var\(--border\)\]:hover { border-color: var(--border); }
+    .hover\:border-\[var\(--primary\)\]:hover { border-color: var(--primary); }
+    .hover\:text-\[var\(--foreground\)\]:hover { color: var(--foreground); }
+    .hover\:opacity-80:hover { opacity: 0.8; }
+
+    @media (min-width: 640px) {
+      .sm\:inline { display: inline; }
+      .sm\:flex-row { flex-direction: row; }
+      .sm\:items-center { align-items: center; }
+      .sm\:self-auto { align-self: auto; }
+      .sm\:self-center { align-self: center; }
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .sm\:col-span-1 { grid-column: span 1 / span 1; }
+      .sm\:col-span-2 { grid-column: span 2 / span 2; }
+      .sm\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+      .sm\:py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+      .sm\:text-sm { font-size: 0.875rem; }
+      .sm\:text-lg { font-size: 1.125rem; }
+      .sm\:text-xl { font-size: 1.25rem; line-height: 1.35; }
+      .sm\:left-auto { left: auto; }
+      .sm\:w-96 { width: 24rem; }
+    }
+    @media (min-width: 768px) {
+      .md\:flex-row { flex-direction: row; }
+      .md\:items-center { align-items: center; }
+    }
+    @media (min-width: 1024px) {
+      .lg\:flex-row { flex-direction: row; }
+      .lg\:flex-col { flex-direction: column; }
+      .lg\:items-center { align-items: center; }
+      .lg\:justify-between { justify-content: space-between; }
+      .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    /* Fix select option colors in dark mode */
+    select option {
+      background-color: var(--card);
+      color: var(--foreground);
+    }
+    /* Inline theme toggle button */
+    #btn-theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--background);
+      color: var(--foreground);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    #btn-theme-toggle:hover { border-color: var(--primary); }
+    .site-footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted-foreground);
+      padding: 8px 0 20px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes flashUpdate {
+      0% { box-shadow: 0 0 0 2px var(--primary); background-color: color-mix(in srgb, var(--primary) 18%, transparent); }
+      100% { box-shadow: 0 0 0 0 transparent; background-color: transparent; }
+    }
+    .flash-updated {
+      animation: flashUpdate 1.8s ease-out;
+      border-radius: 6px;
+    }
+    .tab-btn {
+      transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .edit-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background-color: var(--background);
+      color: var(--muted-foreground);
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .edit-icon-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+    }
+    .surface-card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .surface-sub {
+      background-color: var(--content, var(--background));
+      border: 1px solid var(--card-border, var(--border));
+      border-radius: 10px;
+    }
+    .input-base {
+      background-color: var(--background);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      width: 100%;
+    }
+    .input-base::placeholder {
+      color: var(--placeholder, var(--muted-foreground));
+    }
+    .input-base:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent);
+    }
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+      border: none;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-secondary {
+      background-color: var(--secondary);
+      color: var(--secondary-foreground);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-secondary:hover {
+      border-color: var(--primary);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .badge-success {
+      color: var(--success);
+      border-color: color-mix(in srgb, var(--success) 40%, transparent);
+      background-color: color-mix(in srgb, var(--success) 10%, transparent);
+    }
+    .badge-warning {
+      color: var(--warning);
+      border-color: color-mix(in srgb, var(--warning) 40%, transparent);
+      background-color: color-mix(in srgb, var(--warning) 10%, transparent);
+    }
+    .badge-error {
+      color: var(--error);
+      border-color: color-mix(in srgb, var(--error) 40%, transparent);
+      background-color: color-mix(in srgb, var(--error) 10%, transparent);
+    }
+    .badge-primary {
+      color: var(--primary);
+      border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+      background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+    }
+    .badge-neutral {
+      color: var(--muted-foreground);
+      border-color: var(--border);
+      background-color: color-mix(in srgb, var(--muted-foreground) 8%, transparent);
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+      backdrop-filter: blur(2px);
+    }
+    .rack-chassis {
+      background-color: var(--background);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .port-pill {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--card);
+      min-width: 112px;
+      transition: border-color 0.15s ease;
+    }
+    .port-pill:hover {
+      border-color: var(--primary);
+    }
+    .toast-enter {
+      animation: slideUp 0.2s ease-out;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .highlight-mark {
+      background-color: color-mix(in srgb, var(--warning) 28%, transparent);
+      color: var(--foreground);
+      padding: 0 3px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <div id="app" class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+    <!-- Top Header -->
+    <header class="surface-card p-4 space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight flex items-center gap-2">
+              <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/><line x1="12" y1="10" x2="12" y2="14"/></svg>
+              </span>
+              Universal Device Renaming
+            </h1>
+            <span id="integrity-badge" class="badge badge-success">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>
+              <span id="integrity-text">ลิงก์ครบ 100%</span>
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            เปลี่ยนชื่อได้ทุกอุปกรณ์ ทุกเวลา โดยแยก <span class="mono font-semibold text-[var(--foreground)]">Device ID</span> (คงที่) ออกจาก <span class="font-semibold text-[var(--foreground)]">Display Name</span> (แก้ไขได้) อัปเดตทุกหน้าอัตโนมัติพร้อมประวัติค้นหาย้อนหลัง
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Active Admin Actor -->
+          <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+            <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <label for="actor-select" class="text-xs text-[var(--muted-foreground)] whitespace-nowrap">ผู้แก้ไข:</label>
+            <select id="actor-select" class="bg-transparent text-xs font-medium text-[var(--foreground)] outline-none cursor-pointer">
+              <option value="สมชาย ใจดี (NetAdmin)">สมชาย ใจดี (NetAdmin)</option>
+              <option value="ศิริพร รักษ์ระบบ (IT Lead)">ศิริพร รักษ์ระบบ (IT Lead)</option>
+              <option value="ธนากร ช่างเครือข่าย (Field Tech)">ธนากร ช่างเครือข่าย (Field Tech)</option>
+              <option value="__custom__">+ ระบุชื่อเอง...</option>
+            </select>
+          </div>
+          <button id="btn-open-create" class="btn-primary">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            เพิ่มอุปกรณ์
+          </button>
+          <button id="btn-theme-toggle" type="button" title="สลับโหมดสว่าง / มืด" aria-label="สลับโหมดสว่าง / มืด"></button>
+          <button id="btn-reset-demo" class="btn-secondary" title="รีเซ็ตข้อมูลตัวอย่าง">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            <span class="hidden sm:inline">รีเซ็ตข้อมูล</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Global Smart Search (Old Name / New Name / Device ID) -->
+      <div class="relative">
+        <div class="flex items-center gap-2 input-base py-2">
+          <svg class="w-4 h-4 text-[var(--muted-foreground)] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="global-search" type="text" placeholder="ค้นหาได้ทั้งชื่อปัจจุบัน, ชื่อเดิมในประวัติ (เช่น SW-OLD-01, เครื่องพิมพ์บัญชีเก่า), หรือ Device ID..." class="bg-transparent outline-none w-full text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder,var(--muted-foreground))]" autocomplete="off" />
+          <button id="global-search-clear" class="hidden text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-2 py-0.5 rounded border border-[var(--border)]">ล้าง</button>
+        </div>
+        <div id="global-search-results" class="hidden absolute left-0 right-0 mt-1.5 surface-card shadow-xl z-40 max-h-80 overflow-y-auto p-2 space-y-1"></div>
+      </div>
+
+      <!-- KPI Summary Bar -->
+      <div id="kpi-strip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-1"></div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="surface-card px-2 py-1.5 overflow-x-auto no-scrollbar" aria-label="เมนูหลัก">
+      <div class="flex items-center gap-1 min-w-max">
+        <button data-tab="devices" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          อุปกรณ์ทั้งหมด
+          <span id="tab-count-devices" class="badge badge-neutral">0</span>
+        </button>
+        <button data-tab="mapping" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          สาย LAN & Port Mapping
+          <span id="tab-count-links" class="badge badge-neutral">0</span>
+        </button>
+        <button data-tab="rack" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="14" x2="20" y2="14"/><line x1="8" y1="5" x2="8.01" y2="5"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="8" y1="17" x2="8.01" y2="17"/></svg>
+          ตู้ Rack & พอร์ต
+        </button>
+        <button data-tab="topology" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          Trace เส้นทางสาย
+        </button>
+        <button data-tab="history" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          ประวัติการเปลี่ยนชื่อ
+          <span id="tab-count-history" class="badge badge-neutral">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main View Container -->
+    <main id="view-container" class="space-y-4"></main>
+    <footer class="site-footer">Universal Device Renaming · ข้อมูลถูกบันทึกในเบราว์เซอร์ของคุณ (<span class="mono">localStorage</span>) · แยก <span class="mono">Device ID</span> ออกจาก <span class="mono">Display Name</span></footer>
+  </div>
+
+  <!-- Edit / Rename Modal -->
+  <div id="edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+    <div class="surface-card w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
+        <div>
+          <h2 id="edit-modal-title" class="text-base font-bold">แก้ไขชื่อและรายละเอียดอุปกรณ์</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">การเปลี่ยนชื่อจะไม่กระทบความสัมพันธ์สาย LAN และ Port Mapping</p>
+        </div>
+        <button id="edit-modal-close" class="edit-icon-btn" aria-label="ปิด">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="edit-form" class="space-y-3.5">
+        <!-- Immutable Device ID vs Type -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 surface-sub p-3">
+          <div>
+            <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-1 mb-1">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Device ID (รหัสภายใน ไม่เปลี่ยนแปลง)
+            </div>
+            <div id="edit-device-id" class="mono text-sm font-bold text-[var(--code-foreground,var(--primary))]"></div>
+          </div>
+          <div>
+            <div class="text-xs text-[var(--muted-foreground)] mb-1">ประเภทอุปกรณ์</div>
+            <div id="edit-device-type" class="text-sm font-medium"></div>
+          </div>
+        </div>
+
+        <!-- Previous name indicator -->
+        <div id="edit-parent-info" class="hidden text-xs text-[var(--muted-foreground)] bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-2"></div>
+
+        <div>
+          <label for="edit-display-name" class="block text-xs font-semibold mb-1">Display Name (ชื่อที่แสดงผลหน้างาน) *</label>
+          <input id="edit-display-name" type="text" required class="input-base font-medium" placeholder="ระบุชื่ออุปกรณ์ใหม่" />
+          <div id="edit-old-name-hint" class="text-xs text-[var(--muted-foreground)] mt-1"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-location" class="block text-xs font-semibold mb-1">สถานที่ / ชั้น / โซน</label>
+            <input id="edit-location" type="text" class="input-base" placeholder="เช่น อาคาร A ชั้น 2 โซน HR" />
+          </div>
+          <div>
+            <label for="edit-status" class="block text-xs font-semibold mb-1">สถานะ</label>
+            <select id="edit-status" class="input-base">
+              <option value="active">ใช้งานปกติ (Active)</option>
+              <option value="standby">สำรอง (Standby)</option>
+              <option value="maintenance">ซ่อมบำรุง (Maintenance)</option>
+              <option value="offline">ปิดใช้งาน / ออฟไลน์</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-spec" class="block text-xs font-semibold mb-1">IP / Spec / รุ่น / มาตรฐาน</label>
+            <input id="edit-spec" type="text" class="input-base mono" placeholder="เช่น 10.10.1.1 หรือ CAT6 15m" />
+          </div>
+          <div>
+            <label for="edit-reason" class="block text-xs font-semibold mb-1">เหตุผลการแก้ไข (สำหรับประวัติ)</label>
+            <input id="edit-reason" type="text" class="input-base" placeholder="เช่น ปรับชื่อให้ตรงป้ายหน้างานจริง" />
+          </div>
+        </div>
+
+        <div>
+          <label for="edit-description" class="block text-xs font-semibold mb-1">รายละเอียด / หมายเหตุ</label>
+          <textarea id="edit-description" rows="2" class="input-base" placeholder="บันทึกข้อมูลเพิ่มเติม..."></textarea>
+        </div>
+
+        <!-- Impact preview -->
+        <div id="edit-impact-box" class="surface-sub p-3 space-y-1.5 text-xs"></div>
+
+        <!-- Inline mini history -->
+        <div id="edit-mini-history" class="space-y-1.5"></div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+          <button type="button" id="edit-cancel-btn" class="btn-secondary">ยกเลิก</button>
+          <button type="submit" class="btn-primary">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            บันทึกและอัปเดตทุกหน้า
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Device Modal -->
+  <div id="create-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="create-modal-title">
+    <div class="surface-card w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
+        <div>
+          <h2 id="create-modal-title" class="text-base font-bold">เพิ่มอุปกรณ์ใหม่เข้าระบบ</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">รองรับทุกประเภทมาตรฐานและเพิ่มประเภทอุปกรณ์ใหม่ได้ในอนาคต</p>
+        </div>
+        <button id="create-modal-close" class="edit-icon-btn" aria-label="ปิด">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="create-form" class="space-y-3">
+        <div>
+          <label for="create-type" class="block text-xs font-semibold mb-1">ประเภทอุปกรณ์ *</label>
+          <select id="create-type" class="input-base"></select>
+        </div>
+        <div id="create-custom-type-wrap" class="hidden">
+          <label for="create-custom-type" class="block text-xs font-semibold mb-1">ระบุชื่อประเภทอุปกรณ์ใหม่ (เช่น NVR, IP Camera, Firewall) *</label>
+          <input id="create-custom-type" type="text" class="input-base" placeholder="เช่น IP Camera" />
+        </div>
+        <div id="create-parent-wrap" class="hidden">
+          <label for="create-parent" class="block text-xs font-semibold mb-1">อุปกรณ์แม่ (Switch / Patch Panel / Rack)</label>
+          <select id="create-parent" class="input-base"></select>
+        </div>
+        <div>
+          <label for="create-name" class="block text-xs font-semibold mb-1">Display Name (แก้ไขภายหลังได้ตลอด) *</label>
+          <input id="create-name" type="text" required class="input-base" placeholder="เช่น SW-Floor3-01 หรือ CAM-Lobby-01" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="create-location" class="block text-xs font-semibold mb-1">สถานที่ / ชั้น / โซน</label>
+            <input id="create-location" type="text" class="input-base" placeholder="เช่น อาคาร A ชั้น 3" />
+          </div>
+          <div>
+            <label for="create-spec" class="block text-xs font-semibold mb-1">IP / Spec / รุ่น</label>
+            <input id="create-spec" type="text" class="input-base mono" placeholder="เช่น 10.10.3.10 หรือ PoE+" />
+          </div>
+        </div>
+        <div>
+          <label for="create-description" class="block text-xs font-semibold mb-1">รายละเอียด / หมายเหตุ</label>
+          <textarea id="create-description" rows="2" class="input-base" placeholder="รายละเอียดเพิ่มเติม..."></textarea>
+        </div>
+        <div class="surface-sub p-2.5 text-xs text-[var(--muted-foreground)]">
+          ระบบจะสร้าง <span class="mono font-semibold text-[var(--foreground)]">Device ID</span> อัตโนมัติแบบไม่ซ้ำและไม่เปลี่ยนแปลง เพื่อให้เปลี่ยน Display Name ได้อิสระในภายหลัง
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+          <button type="button" id="create-cancel-btn" class="btn-secondary">ยกเลิก</button>
+          <button type="submit" class="btn-primary">สร้างอุปกรณ์</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Link / Cable Modal -->
+  <div id="link-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="link-modal-title">
+    <div class="surface-card w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
+        <div>
+          <h2 id="link-modal-title" class="text-base font-bold">เพิ่มการเชื่อมต่อสาย LAN / Port Mapping</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">ผูกความสัมพันธ์ด้วย immutable <span class="mono">Device ID</span> เท่านั้น</p>
+        </div>
+        <button id="link-modal-close" class="edit-icon-btn" aria-label="ปิด">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="link-form" class="space-y-3">
+        <div>
+          <label for="link-cable-name" class="block text-xs font-semibold mb-1">ชื่อสาย LAN (Display Name) *</label>
+          <input id="link-cable-name" type="text" required class="input-base" placeholder="เช่น CBL-CAT6-F2-09" />
+        </div>
+        <div>
+          <label for="link-cable-spec" class="block text-xs font-semibold mb-1">สเปก / ความยาว / สีสาย</label>
+          <input id="link-cable-spec" type="text" class="input-base mono" placeholder="เช่น CAT6 · 5m · Blue" />
+        </div>
+        <div>
+          <label for="link-from" class="block text-xs font-semibold mb-1">ต้นทาง (Source Endpoint) *</label>
+          <select id="link-from" class="input-base"></select>
+        </div>
+        <div>
+          <label for="link-to" class="block text-xs font-semibold mb-1">ปลายทาง (Destination Endpoint) *</label>
+          <select id="link-to" class="input-base"></select>
+        </div>
+        <div>
+          <label for="link-notes" class="block text-xs font-semibold mb-1">หมายเหตุการเดินสาย</label>
+          <input id="link-notes" type="text" class="input-base" placeholder="เช่น เดินบนถาดสายโซนตะวันออก" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-[var(--border)]">
+          <button type="button" id="link-cancel-btn" class="btn-secondary">ยกเลิก</button>
+          <button type="submit" class="btn-primary">บันทึกการเชื่อมต่อ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Actor Modal -->
+  <div id="actor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="surface-card w-full max-w-sm p-5 space-y-3 shadow-2xl">
+      <h3 class="text-base font-bold">ระบุชื่อผู้แก้ไข / ผู้ดูแลระบบ</h3>
+      <input id="custom-actor-input" type="text" class="input-base" placeholder="เช่น คุณกิตติ (Admin ชั้น 3)" />
+      <div class="flex justify-end gap-2">
+        <button type="button" id="actor-cancel" class="btn-secondary">ยกเลิก</button>
+        <button type="button" id="actor-save" class="btn-primary">ใช้ชื่อนี้</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'universal_device_renaming_v1';
+
+      // All 13+ required device types
+      const BASE_TYPES = [
+        { key: 'switch', label: 'Switch', short: 'SW', prefix: 'DEV-SW' },
+        { key: 'switch_port', label: 'Switch Port', short: 'SW-P', prefix: 'DEV-SWP' },
+        { key: 'patch_panel', label: 'Patch Panel', short: 'PP', prefix: 'DEV-PP' },
+        { key: 'patch_panel_port', label: 'Patch Panel Port', short: 'PP-P', prefix: 'DEV-PPP' },
+        { key: 'lan_outlet', label: 'LAN Outlet / Keystone', short: 'KO', prefix: 'DEV-KO' },
+        { key: 'lan_cable', label: 'LAN Cable', short: 'CBL', prefix: 'DEV-CBL' },
+        { key: 'computer', label: 'Computer / PC', short: 'PC', prefix: 'DEV-PC' },
+        { key: 'printer', label: 'Printer', short: 'PRT', prefix: 'DEV-PRT' },
+        { key: 'server', label: 'Server', short: 'SRV', prefix: 'DEV-SRV' },
+        { key: 'router', label: 'Router', short: 'RTR', prefix: 'DEV-RTR' },
+        { key: 'access_point', label: 'Access Point', short: 'AP', prefix: 'DEV-AP' },
+        { key: 'rack_cabinet', label: 'Rack Cabinet', short: 'RCK', prefix: 'DEV-RCK' },
+        { key: 'other', label: 'อุปกรณ์ Network อื่น ๆ', short: 'NET', prefix: 'DEV-NET' }
+      ];
+
+      const STATUS_META = {
+        active: { label: 'ใช้งานปกติ', cls: 'badge-success' },
+        standby: { label: 'สำรอง', cls: 'badge-primary' },
+        maintenance: { label: 'ซ่อมบำรุง', cls: 'badge-warning' },
+        offline: { label: 'ออฟไลน์', cls: 'badge-error' }
+      };
+
+      const ICONS = {
+        pencil: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>`,
+        lock: `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+        link: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+        history: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>`,
+        check: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>`,
+        alert: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+        revert: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`,
+        arrowRight: `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
+        plus: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+        download: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
+      };
+
+      function createSeedData() {
+        const devices = [
+          // Rack Cabinets
+          { id: 'DEV-RCK-001', type: 'rack_cabinet', displayName: 'Rack-MDF-F1 (ห้องเซิร์ฟเวอร์)', location: 'อาคาร A ชั้น 1 ห้อง Server', spec: '42U · 800×1000mm', status: 'active', description: 'ตู้ Rack หลักประจำสำนักงานใหญ่', parentId: null, rackId: null, rackU: null },
+          { id: 'DEV-RCK-002', type: 'rack_cabinet', displayName: 'Rack-IDF-F2 (โถงชั้น 2)', location: 'อาคาร A ชั้น 2 โถงกลาง', spec: '15U Wall-Mount', status: 'active', description: 'ตู้กระจายสัญญาณชั้น 2', parentId: null, rackId: null, rackU: null },
+
+          // Routers
+          { id: 'DEV-RTR-001', type: 'router', displayName: 'RTR-Core-HQ', location: 'อาคาร A ชั้น 1', spec: '10.10.0.1 · Fiber 1Gbps', status: 'active', description: 'Gateway หลักเชื่อมต่อ ISP1', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001', rackU: '42U' },
+
+          // Custom / Other network devices
+          { id: 'DEV-NET-001', type: 'other', customType: 'Firewall', displayName: 'FW-Perimeter-01', location: 'อาคาร A ชั้น 1', spec: '10.10.0.2 · HA Active', status: 'active', description: 'ไฟร์วอลล์หลักป้องกันภัยคุกคาม', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001', rackU: '40U' },
+          { id: 'DEV-NET-002', type: 'other', customType: 'UPS', displayName: 'UPS-MDF-3kVA', location: 'อาคาร A ชั้น 1', spec: '3000VA Online · 10.10.0.50', status: 'active', description: 'เครื่องสำรองไฟตู้ Rack หลัก', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001', rackU: '1U–2U' },
+
+          // Switches
+          { id: 'DEV-SW-001', type: 'switch', displayName: 'SW-Core-F1', location: 'อาคาร A ชั้น 1', spec: '10.10.1.1 · 24P Gigabit L3', status: 'active', description: 'สวิตช์หลักห้อง Server', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001', rackU: '36U' },
+          { id: 'DEV-SW-002', type: 'switch', displayName: 'SW-Access-F2-A', location: 'อาคาร A ชั้น 2', spec: '10.10.2.1 · 24P PoE+', status: 'active', description: 'สวิตช์กระจายจุดทำงานชั้น 2', parentId: 'DEV-RCK-002', rackId: 'DEV-RCK-002', rackU: '12U' },
+
+          // Switch Ports
+          { id: 'DEV-SWP-001-01', type: 'switch_port', displayName: 'SW1-Gi1/0/1 (ERP)', location: 'Rack-MDF-F1', spec: '1G Full · VLAN 10 Server', status: 'active', description: 'พอร์ตเชื่อมเซิร์ฟเวอร์ ERP', parentId: 'DEV-SW-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-SWP-001-02', type: 'switch_port', displayName: 'SW1-Gi1/0/2 (บัญชี)', location: 'Rack-MDF-F1', spec: '1G Full · VLAN 20 Finance', status: 'active', description: 'พอร์ตโซนบัญชีผ่าน Patch Panel', parentId: 'DEV-SW-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-SWP-001-03', type: 'switch_port', displayName: 'SW1-Gi1/0/3 (Printer)', location: 'Rack-MDF-F1', spec: '1G Full · VLAN 30 Print', status: 'active', description: 'พอร์ตเครื่องพิมพ์ฝ่ายบัญชี', parentId: 'DEV-SW-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-SWP-001-24', type: 'switch_port', displayName: 'SW1-Te1/0/24 (Uplink F2)', location: 'Rack-MDF-F1', spec: '10G SFP+ Trunk', status: 'active', description: 'Trunk เชื่อมลงสวิตช์ชั้น 2', parentId: 'DEV-SW-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-SWP-002-01', type: 'switch_port', displayName: 'SW2-Gi1/0/1 (HR)', location: 'Rack-IDF-F2', spec: '1G Full · VLAN 40 HR', status: 'active', description: 'พอร์ตเครื่อง PC ฝ่าย HR', parentId: 'DEV-SW-002', rackId: 'DEV-RCK-002' },
+          { id: 'DEV-SWP-002-02', type: 'switch_port', displayName: 'SW2-Gi1/0/2 (AP Lobby)', location: 'Rack-IDF-F2', spec: '1G PoE+ · Trunk WiFi', status: 'active', description: 'จ่ายไฟ PoE ให้ AP โถงชั้น 2', parentId: 'DEV-SW-002', rackId: 'DEV-RCK-002' },
+          { id: 'DEV-SWP-002-24', type: 'switch_port', displayName: 'SW2-Te1/0/24 (Uplink F1)', location: 'Rack-IDF-F2', spec: '10G SFP+ Trunk', status: 'active', description: 'รับ Uplink จาก SW-Core-F1', parentId: 'DEV-SW-002', rackId: 'DEV-RCK-002' },
+
+          // Patch Panels
+          { id: 'DEV-PP-001', type: 'patch_panel', displayName: 'PP-F1-24P-01', location: 'อาคาร A ชั้น 1', spec: 'CAT6 · 24 Port', status: 'active', description: 'แผงพักสายโซนชั้น 1', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001', rackU: '34U' },
+          { id: 'DEV-PP-002', type: 'patch_panel', displayName: 'PP-F2-24P-01', location: 'อาคาร A ชั้น 2', spec: 'CAT6 · 24 Port', status: 'active', description: 'แผงพักสายโซนชั้น 2', parentId: 'DEV-RCK-002', rackId: 'DEV-RCK-002', rackU: '10U' },
+
+          // Patch Panel Ports
+          { id: 'DEV-PPP-001-01', type: 'patch_panel_port', displayName: 'PP1-P01 (บัญชี-โต๊ะ1)', location: 'Rack-MDF-F1', spec: 'CAT6 Punch-Down', status: 'active', description: 'เชื่อมต่อไปเต้ารับฝ่ายบัญชี', parentId: 'DEV-PP-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-PPP-001-02', type: 'patch_panel_port', displayName: 'PP1-P02 (จุดพิมพ์-F1)', location: 'Rack-MDF-F1', spec: 'CAT6 Punch-Down', status: 'active', description: 'เชื่อมต่อไปเต้ารับเครื่องพิมพ์ชั้น 1', parentId: 'DEV-PP-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-PPP-002-01', type: 'patch_panel_port', displayName: 'PP2-P01 (HR-โต๊ะ2)', location: 'Rack-IDF-F2', spec: 'CAT6 Punch-Down', status: 'active', description: 'เชื่อมต่อไปเต้ารับฝ่าย HR', parentId: 'DEV-PP-002', rackId: 'DEV-RCK-002' },
+          { id: 'DEV-PPP-002-02', type: 'patch_panel_port', displayName: 'PP2-P02 (ฝ้าเพดาน-AP1)', location: 'Rack-IDF-F2', spec: 'CAT6 Punch-Down', status: 'active', description: 'เชื่อมต่อไปจุด AP โถงชั้น 2', parentId: 'DEV-PP-002', rackId: 'DEV-RCK-002' },
+
+          // LAN Outlets / Keystones
+          { id: 'DEV-KO-001', type: 'lan_outlet', displayName: 'KO-F1-บัญชี-01', location: 'ชั้น 1 ฝ่ายบัญชี โต๊ะคุณสุดา', spec: 'Keystone CAT6 · Faceplate A1', status: 'active', description: 'เต้ารับผนังฝั่งหน้าต่าง', parentId: null, rackId: null },
+          { id: 'DEV-KO-002', type: 'lan_outlet', displayName: 'KO-F1-เครื่องพิมพ์-02', location: 'ชั้น 1 มุมเครื่องพิมพ์บัญชี', spec: 'Keystone CAT6 · Faceplate A2', status: 'active', description: 'เต้ารับข้างตู้เอกสาร', parentId: null, rackId: null },
+          { id: 'DEV-KO-003', type: 'lan_outlet', displayName: 'KO-F2-HR-01', location: 'ชั้น 2 ฝ่าย HR โต๊ะคุณวิทยา', spec: 'Keystone CAT6 · Faceplate B1', status: 'active', description: 'เต้ารับเสา C2', parentId: null, rackId: null },
+          { id: 'DEV-KO-004', type: 'lan_outlet', displayName: 'KO-F2-ฝ้าเพดาน-AP1', location: 'ชั้น 2 โถงกลาง (ฝ้า)', spec: 'Keystone CAT6A · Ceiling', status: 'active', description: 'เต้ารับเหนือฝ้าจุดติดตั้ง Access Point', parentId: null, rackId: null },
+
+          // Servers
+          { id: 'DEV-SRV-001', type: 'server', displayName: 'SRV-ERP-01', location: 'อาคาร A ชั้น 1', spec: '10.10.10.5 · Rack 2U', status: 'active', description: 'เซิร์ฟเวอร์ระบบ ERP และฐานข้อมูล', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001', rackU: '20U–21U' },
+          { id: 'DEV-SRV-002', type: 'server', displayName: 'SRV-NAS-Backup-01', location: 'อาคาร A ชั้น 1', spec: '10.10.10.12 · 4-Bay RAID', status: 'standby', description: 'เครื่องสำรองข้อมูลอัตโนมัติรายวัน', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001', rackU: '16U–17U' },
+
+          // Computers / PCs
+          { id: 'DEV-PC-001', type: 'computer', displayName: 'PC-ACC-01 (คุณสุดา)', location: 'ชั้น 1 ฝ่ายบัญชี', spec: '10.10.20.14 · Win11 Pro', status: 'active', description: 'เครื่องทำงานบัญชีอาวุโส', parentId: null, rackId: null },
+          { id: 'DEV-PC-002', type: 'computer', displayName: 'PC-HR-02 (คุณวิทยา)', location: 'ชั้น 2 ฝ่ายบุคคล', spec: '10.10.40.22 · Win11 Pro', status: 'active', description: 'เครื่องระบบเงินเดือนและ HR', parentId: null, rackId: null },
+
+          // Printers
+          { id: 'DEV-PRT-001', type: 'printer', displayName: 'PRT-F1-บัญชี-Laser', location: 'ชั้น 1 มุมเครื่องพิมพ์', spec: '10.10.30.11 · LaserJet MFP', status: 'active', description: 'เครื่องพิมพ์เอกสารใบเสร็จและงบ', parentId: null, rackId: null },
+
+          // Access Points
+          { id: 'DEV-AP-001', type: 'access_point', displayName: 'AP-F2-Lobby-01', location: 'ชั้น 2 โถงกลาง', spec: '10.10.50.101 · Wi-Fi 6 PoE+', status: 'active', description: 'กระจายสัญญาณโถงรับแขกและห้องประชุม', parentId: null, rackId: null },
+
+          // LAN Cables (first-class renameable devices!)
+          { id: 'DEV-CBL-001', type: 'lan_cable', displayName: 'CBL-PC-SW1-to-ERP', location: 'ในตู้ Rack-MDF-F1', spec: 'CAT6 Patch · 1.5m · สีเทา', status: 'active', description: 'สายตรงจาก Core Switch ไป Server ERP', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-CBL-002', type: 'lan_cable', displayName: 'CBL-PC-SW1P2-to-PP1P1', location: 'ในตู้ Rack-MDF-F1', spec: 'CAT6 Patch · 0.5m · สีฟ้า', status: 'active', description: 'สาย Patch Cord ช่องบัญชี', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-CBL-003', type: 'lan_cable', displayName: 'CBL-HZ-F1-ACC01', location: 'รางสายชั้น 1 → บัญชี', spec: 'CAT6 Solid · 18m · สีน้ำเงิน', status: 'active', description: 'สายฝังรางจาก PP1-P01 ไปเต้ารับบัญชี', parentId: null, rackId: null },
+          { id: 'DEV-CBL-004', type: 'lan_cable', displayName: 'CBL-PC-KO1-to-PCACC01', location: 'ใต้โต๊ะคุณสุดา', spec: 'CAT6 Patch · 2m · สีเหลือง', status: 'active', description: 'สายเชื่อมต่อคอมพิวเตอร์ฝ่ายบัญชี', parentId: null, rackId: null },
+          { id: 'DEV-CBL-005', type: 'lan_cable', displayName: 'CBL-PC-SW1P3-to-PP1P2', location: 'ในตู้ Rack-MDF-F1', spec: 'CAT6 Patch · 0.5m · สีเขียว', status: 'active', description: 'สาย Patch Cord ช่องเครื่องพิมพ์', parentId: 'DEV-RCK-001', rackId: 'DEV-RCK-001' },
+          { id: 'DEV-CBL-006', type: 'lan_cable', displayName: 'CBL-HZ-F1-PRT01', location: 'รางสายชั้น 1 → มุมพิมพ์', spec: 'CAT6 Solid · 22m · สีน้ำเงิน', status: 'active', description: 'สายไปเต้ารับเครื่องพิมพ์บัญชี', parentId: null, rackId: null },
+          { id: 'DEV-CBL-007', type: 'lan_cable', displayName: 'CBL-PC-KO2-to-PRT01', location: 'มุมเครื่องพิมพ์ชั้น 1', spec: 'CAT6 Patch · 1.5m · สีเขียว', status: 'active', description: 'สายเข้าเครื่องพิมพ์ Laser', parentId: null, rackId: null },
+          { id: 'DEV-CBL-008', type: 'lan_cable', displayName: 'CBL-FIBER-UPLINK-F1-F2', location: 'ท่อ Riser ระหว่างชั้น 1–2', spec: 'OM4 Fiber LC-LC · 35m', status: 'active', description: 'สาย Uplink หลักระหว่างตู้ MDF และ IDF', parentId: null, rackId: null },
+          { id: 'DEV-CBL-009', type: 'lan_cable', displayName: 'CBL-PC-SW2P1-to-PP2P1', location: 'ในตู้ Rack-IDF-F2', spec: 'CAT6 Patch · 0.5m · สีฟ้า', status: 'active', description: 'สาย Patch Cord ฝ่าย HR', parentId: 'DEV-RCK-002', rackId: 'DEV-RCK-002' },
+          { id: 'DEV-CBL-010', type: 'lan_cable', displayName: 'CBL-HZ-F2-HR01', location: 'รางสายชั้น 2 → HR', spec: 'CAT6 Solid · 16m · สีน้ำเงิน', status: 'active', description: 'สายไปเต้ารับฝ่าย HR', parentId: null, rackId: null },
+          { id: 'DEV-CBL-011', type: 'lan_cable', displayName: 'CBL-PC-KO3-to-PCHR02', location: 'ใต้โต๊ะคุณวิทยา', spec: 'CAT6 Patch · 2m · สีเหลือง', status: 'active', description: 'สายเชื่อมเครื่อง PC-HR-02', parentId: null, rackId: null },
+          { id: 'DEV-CBL-012', type: 'lan_cable', displayName: 'CBL-PC-SW2P2-to-PP2P2', location: 'ในตู้ Rack-IDF-F2', spec: 'CAT6A Patch · 0.5m · สีม่วง', status: 'active', description: 'สาย PoE สำหรับ AP โถงชั้น 2', parentId: 'DEV-RCK-002', rackId: 'DEV-RCK-002' },
+          { id: 'DEV-CBL-013', type: 'lan_cable', displayName: 'CBL-HZ-F2-AP01', location: 'เหนือฝ้าชั้น 2', spec: 'CAT6A Solid · 14m · สีส้ม', status: 'active', description: 'สายเชื่อมจาก PP2-P02 ไปจุดฝ้า AP', parentId: null, rackId: null },
+          { id: 'DEV-CBL-014', type: 'lan_cable', displayName: 'CBL-PC-KO4-to-AP01', location: 'เหนือฝ้าโถงชั้น 2', spec: 'CAT6A Patch · 1m · สีส้ม', status: 'active', description: 'สายเข้าพอร์ต PoE ของ AP', parentId: null, rackId: null }
+        ];
+
+        // All relationships reference ONLY immutable Device IDs!
+        const links = [
+          { id: 'LNK-001', cableId: 'DEV-CBL-001', fromId: 'DEV-SWP-001-01', toId: 'DEV-SRV-001', notes: 'เชื่อมต่อตรงในตู้ Rack-MDF-F1' },
+          { id: 'LNK-002', cableId: 'DEV-CBL-002', fromId: 'DEV-SWP-001-02', toId: 'DEV-PPP-001-01', notes: 'Patch Cord หน้าตู้ MDF' },
+          { id: 'LNK-003', cableId: 'DEV-CBL-003', fromId: 'DEV-PPP-001-01', toId: 'DEV-KO-001', notes: 'Structured cabling ไปโซนบัญชี' },
+          { id: 'LNK-004', cableId: 'DEV-CBL-004', fromId: 'DEV-KO-001', toId: 'DEV-PC-001', notes: 'สาย Drop เข้าโต๊ะทำงาน' },
+          { id: 'LNK-005', cableId: 'DEV-CBL-005', fromId: 'DEV-SWP-001-03', toId: 'DEV-PPP-001-02', notes: 'Patch Cord หน้าตู้ MDF' },
+          { id: 'LNK-006', cableId: 'DEV-CBL-006', fromId: 'DEV-PPP-001-02', toId: 'DEV-KO-002', notes: 'Structured cabling ไปจุดพิมพ์' },
+          { id: 'LNK-007', cableId: 'DEV-CBL-007', fromId: 'DEV-KO-002', toId: 'DEV-PRT-001', notes: 'สาย Drop เข้าเครื่องพิมพ์' },
+          { id: 'LNK-008', cableId: 'DEV-CBL-008', fromId: 'DEV-SWP-001-24', toId: 'DEV-SWP-002-24', notes: 'Trunk Fiber 10G ระหว่างชั้น' },
+          { id: 'LNK-009', cableId: 'DEV-CBL-009', fromId: 'DEV-SWP-002-01', toId: 'DEV-PPP-002-01', notes: 'Patch Cord หน้าตู้ IDF' },
+          { id: 'LNK-010', cableId: 'DEV-CBL-010', fromId: 'DEV-PPP-002-01', toId: 'DEV-KO-003', notes: 'Structured cabling ไปโซน HR' },
+          { id: 'LNK-011', cableId: 'DEV-CBL-011', fromId: 'DEV-KO-003', toId: 'DEV-PC-002', notes: 'สาย Drop เข้าเครื่อง HR' },
+          { id: 'LNK-012', cableId: 'DEV-CBL-012', fromId: 'DEV-SWP-002-02', toId: 'DEV-PPP-002-02', notes: 'Patch Cord PoE หน้าตู้ IDF' },
+          { id: 'LNK-013', cableId: 'DEV-CBL-013', fromId: 'DEV-PPP-002-02', toId: 'DEV-KO-004', notes: 'สายเดินเหนือฝ้าเพดาน' },
+          { id: 'LNK-014', cableId: 'DEV-CBL-014', fromId: 'DEV-KO-004', toId: 'DEV-AP-001', notes: 'สายเชื่อมเข้า Access Point' }
+        ];
+
+        // Realistic audit history so old-name search works immediately out of the box!
+        const auditLog = [
+          {
+            logId: 'AUD-1006',
+            deviceId: 'DEV-CBL-003',
+            deviceType: 'lan_cable',
+            oldDisplayName: 'LAN-ACC-TEMP',
+            newDisplayName: 'CBL-HZ-F1-ACC01',
+            changedFields: [{ field: 'displayName', label: 'Display Name', oldVal: 'LAN-ACC-TEMP', newVal: 'CBL-HZ-F1-ACC01' }],
+            actor: 'ธนากร ช่างเครือข่าย (Field Tech)',
+            timestamp: '2026-12-27T15:42:00+07:00',
+            reason: 'ติดป้าย Tag สายถาวรตามมาตรฐานใหม่'
+          },
+          {
+            logId: 'AUD-1005',
+            deviceId: 'DEV-PRT-001',
+            deviceType: 'printer',
+            oldDisplayName: 'เครื่องพิมพ์บัญชีเก่า',
+            newDisplayName: 'PRT-F1-บัญชี-Laser',
+            changedFields: [{ field: 'displayName', label: 'Display Name', oldVal: 'เครื่องพิมพ์บัญชีเก่า', newVal: 'PRT-F1-บัญชี-Laser' }],
+            actor: 'ศิริพร รักษ์ระบบ (IT Lead)',
+            timestamp: '2026-12-26T10:15:00+07:00',
+            reason: 'เปลี่ยนชื่อให้ตรงกับรูปแบบ PRT-<ชั้น>-<แผนก>-<รุ่น>'
+          },
+          {
+            logId: 'AUD-1004',
+            deviceId: 'DEV-SW-001',
+            deviceType: 'switch',
+            oldDisplayName: 'SW-OLD-01',
+            newDisplayName: 'SW-Core-F1',
+            changedFields: [{ field: 'displayName', label: 'Display Name', oldVal: 'SW-OLD-01', newVal: 'SW-Core-F1' }],
+            actor: 'สมชาย ใจดี (NetAdmin)',
+            timestamp: '2026-12-24T17:30:00+07:00',
+            reason: 'อัปเกรดบทบาทเป็น Core Switch ประจำชั้น 1'
+          },
+          {
+            logId: 'AUD-1003',
+            deviceId: 'DEV-PP-001',
+            deviceType: 'patch_panel',
+            oldDisplayName: 'PP-ชั่วคราว-A',
+            newDisplayName: 'PP-F1-24P-01',
+            changedFields: [{ field: 'displayName', label: 'Display Name', oldVal: 'PP-ชั่วคราว-A', newVal: 'PP-F1-24P-01' }],
+            actor: 'ธนากร ช่างเครือข่าย (Field Tech)',
+            timestamp: '2026-12-22T11:20:00+07:00',
+            reason: 'จัดระเบียบตู้ Rack-MDF-F1 หลังงานเดินสายเสร็จ'
+          },
+          {
+            logId: 'AUD-1002',
+            deviceId: 'DEV-AP-001',
+            deviceType: 'access_point',
+            oldDisplayName: 'AP-โถงหน้าลิฟต์',
+            newDisplayName: 'AP-F2-Lobby-01',
+            changedFields: [{ field: 'displayName', label: 'Display Name', oldVal: 'AP-โถงหน้าลิฟต์', newVal: 'AP-F2-Lobby-01' }],
+            actor: 'สมชาย ใจดี (NetAdmin)',
+            timestamp: '2026-12-20T09:05:00+07:00',
+            reason: 'ย้ายตำแหน่งติดตั้งและปรับชื่อให้ตรงกับ Controller'
+          },
+          {
+            logId: 'AUD-1001',
+            deviceId: 'DEV-KO-001',
+            deviceType: 'lan_outlet',
+            oldDisplayName: 'Jack-A1-Pending',
+            newDisplayName: 'KO-F1-บัญชี-01',
+            changedFields: [{ field: 'displayName', label: 'Display Name', oldVal: 'Jack-A1-Pending', newVal: 'KO-F1-บัญชี-01' }],
+            actor: 'ศิริพร รักษ์ระบบ (IT Lead)',
+            timestamp: '2026-12-18T14:50:00+07:00',
+            reason: 'ระบุแผนกและตำแหน่งจริงแทนชื่อชั่วคราว'
+          }
+        ];
+
+        return {
+          devices,
+          links,
+          auditLog,
+          customTypes: ['Firewall', 'UPS'],
+          nextSeq: { other: 3, lan_cable: 15, link: 15, audit: 1007, generic: 10 }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.devices) && Array.isArray(parsed.links) && Array.isArray(parsed.auditLog)) {
+              return parsed;
+            }
+          }
+        } catch (_) {}
+        return createSeedData();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      let state = loadState();
+      let activeTab = 'devices';
+      let currentActor = 'สมชาย ใจดี (NetAdmin)';
+      let lastUpdatedIds = new Set();
+      let filters = {
+        deviceSearch: '',
+        deviceType: 'all',
+        deviceRack: 'all',
+        mappingSearch: '',
+        selectedRackId: state.devices.find(d => d.type === 'rack_cabinet')?.id || '',
+        traceStartId: 'DEV-PC-001',
+        historySearch: '',
+        historyType: 'all',
+        historyRenameOnly: false
+      };
+      let editingDeviceId = null;
+
+      // Helpers
+      function esc(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function highlightText(text, query) {
+        const safe = esc(text);
+        if (!query || !query.trim()) return safe;
+        const q = query.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`(${q})`, 'gi');
+        return safe.replace(re, '<mark class="highlight-mark">$1</mark>');
+      }
+
+      function getTypeInfo(typeKey) {
+        return BASE_TYPES.find(t => t.key === typeKey) || BASE_TYPES[BASE_TYPES.length - 1];
+      }
+
+      function getDeviceTypeLabel(dev) {
+        if (!dev) return 'ไม่ทราบประเภท';
+        if (dev.type === 'other' && dev.customType) return dev.customType;
+        return getTypeInfo(dev.type).label;
+      }
+
+      function getDevice(id) {
+        return state.devices.find(d => d.id === id) || null;
+      }
+
+      function getDeviceHistory(id) {
+        return state.auditLog.filter(l => l.deviceId === id);
+      }
+
+      function getOldNames(id) {
+        const names = new Set();
+        state.auditLog.forEach(l => {
+          if (l.deviceId === id && l.oldDisplayName) names.add(l.oldDisplayName);
+        });
+        const cur = getDevice(id);
+        if (cur) names.delete(cur.displayName);
+        return Array.from(names);
+      }
+
+      function getRenameCount(id) {
+        return state.auditLog.filter(l => l.deviceId === id && l.oldDisplayName !== l.newDisplayName).length;
+      }
+
+      function formatThaiDateTime(iso) {
+        try {
+          const d = new Date(iso);
+          return d.toLocaleString('th-TH', {
+            year: 'numeric', month: 'short', day: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+          });
+        } catch (_) {
+          return iso;
+        }
+      }
+
+      function checkIntegrity() {
+        let broken = 0;
+        const brokenItems = [];
+        state.links.forEach(l => {
+          const c = getDevice(l.cableId);
+          const f = getDevice(l.fromId);
+          const t = getDevice(l.toId);
+          if (!c || !f || !t) {
+            broken++;
+            brokenItems.push(l.id);
+          }
+        });
+        state.devices.forEach(d => {
+          if (d.parentId && !getDevice(d.parentId)) {
+            broken++;
+            brokenItems.push(d.id + ' (parent)');
+          }
+        });
+        return { totalLinks: state.links.length, broken, brokenItems };
+      }
+
+      function showToast(title, subtitle, tone = 'success') {
+        const box = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const borderVar = tone === 'success' ? 'var(--success)' : tone === 'warning' ? 'var(--warning)' : 'var(--primary)';
+        el.className = 'toast-enter pointer-events-auto surface-card p-3 shadow-xl flex items-start gap-2.5';
+        el.style.borderLeft = `4px solid ${borderVar}`;
+        el.innerHTML = `
+          <div class="mt-0.5 shrink-0" style="color: ${borderVar}">${tone === 'success' ? ICONS.check : ICONS.link}</div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs sm:text-sm font-semibold">${esc(title)}</div>
+            ${subtitle ? `<div class="text-xs text-[var(--muted-foreground)] mt-0.5">${esc(subtitle)}</div>` : ''}
+          </div>
+        `;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 4200);
+      }
+
+      function flashIds(ids) {
+        lastUpdatedIds = new Set(ids);
+        setTimeout(() => {
+          lastUpdatedIds.clear();
+        }, 2000);
+      }
+
+      function getFlashClass(id) {
+        return lastUpdatedIds.has(id) ? 'flash-updated' : '';
+      }
+
+      function getDeviceImpact(deviceId) {
+        const linksTouched = state.links.filter(l => l.fromId === deviceId || l.toId === deviceId || l.cableId === deviceId);
+        const children = state.devices.filter(d => d.parentId === deviceId || d.rackId === deviceId);
+        const uniqueChildren = children.filter(c => c.id !== deviceId);
+        return { linksTouched, children: uniqueChildren };
+      }
+
+      function generateDeviceId(typeKey) {
+        const info = getTypeInfo(typeKey);
+        const existing = new Set(state.devices.map(d => d.id));
+        let num = state.devices.filter(d => d.type === typeKey).length + 1;
+        while (existing.has(`${info.prefix}-${String(num).padStart(3, '0')}`)) {
+          num++;
+        }
+        return `${info.prefix}-${String(num).padStart(3, '0')}`;
+      }
+
+      // Update header badges & KPIs
+      function renderHeaderAndKPIs() {
+        const integrity = checkIntegrity();
+        const badge = document.getElementById('integrity-badge');
+        const text = document.getElementById('integrity-text');
+        if (integrity.broken === 0) {
+          badge.className = 'badge badge-success';
+          text.textContent = `ลิงก์ครบ 100% (${integrity.totalLinks} เส้น, 0 broken)`;
+        } else {
+          badge.className = 'badge badge-error';
+          text.textContent = `พบลิงก์ขาด ${integrity.broken} รายการ`;
+        }
+
+        document.getElementById('tab-count-devices').textContent = state.devices.length;
+        document.getElementById('tab-count-links').textContent = state.links.length;
+        document.getElementById('tab-count-history').textContent = state.auditLog.length;
+
+        const renamedDevicesCount = new Set(state.auditLog.filter(l => l.oldDisplayName !== l.newDisplayName).map(l => l.deviceId)).size;
+        const distinctTypes = new Set(state.devices.map(d => getDeviceTypeLabel(d))).size;
+
+        document.getElementById('kpi-strip').innerHTML = `
+          <div class="surface-sub px-3 py-2">
+            <div class="text-xs text-[var(--muted-foreground)]">อุปกรณ์ทั้งหมด</div>
+            <div class="text-base sm:text-lg font-bold mono">${state.devices.length}</div>
+          </div>
+          <div class="surface-sub px-3 py-2">
+            <div class="text-xs text-[var(--muted-foreground)]">ประเภทที่รองรับ</div>
+            <div class="text-base sm:text-lg font-bold mono">${distinctTypes} ประเภท</div>
+          </div>
+          <div class="surface-sub px-3 py-2">
+            <div class="text-xs text-[var(--muted-foreground)]">ความสัมพันธ์สาย LAN</div>
+            <div class="text-base sm:text-lg font-bold mono">${state.links.length} ลิงก์</div>
+          </div>
+          <div class="surface-sub px-3 py-2">
+            <div class="text-xs text-[var(--muted-foreground)]">อุปกรณ์ที่เคยเปลี่ยนชื่อ</div>
+            <div class="text-base sm:text-lg font-bold mono">${renamedDevicesCount} รายการ</div>
+          </div>
+          <div class="surface-sub px-3 py-2 col-span-2 sm:col-span-1">
+            <div class="text-xs text-[var(--muted-foreground)]">ประวัติการแก้ไขทั้งหมด</div>
+            <div class="text-base sm:text-lg font-bold mono">${state.auditLog.length} รายการ</div>
+          </div>
+        `;
+
+        // Tab active state
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === activeTab;
+          if (isActive) {
+            btn.style.backgroundColor = 'var(--primary)';
+            btn.style.color = 'var(--primary-foreground)';
+            const pill = btn.querySelector('.badge');
+            if (pill) {
+              pill.style.backgroundColor = 'rgba(255,255,255,0.2)';
+              pill.style.borderColor = 'transparent';
+              pill.style.color = 'inherit';
+            }
+          } else {
+            btn.style.backgroundColor = 'transparent';
+            btn.style.color = 'var(--muted-foreground)';
+            const pill = btn.querySelector('.badge');
+            if (pill) {
+              pill.style.backgroundColor = '';
+              pill.style.borderColor = '';
+              pill.style.color = '';
+            }
+          }
+        });
+      }
+
+      // Reusable inline Edit pencil button
+      function editBtnHtml(deviceId, label = 'แก้ไขชื่อ') {
+        return `<button type="button" class="edit-icon-btn" data-edit-id="${esc(deviceId)}" title="${esc(label)}" aria-label="${esc(label)}">${ICONS.pencil}</button>`;
+      }
+
+      // Match device against query including historical old names!
+      function matchDeviceQuery(dev, q) {
+        if (!q || !q.trim()) return { matched: true, matchedOldNames: [] };
+        const needle = q.trim().toLowerCase();
+        const oldNames = getOldNames(dev.id);
+        const matchedOldNames = oldNames.filter(n => n.toLowerCase().includes(needle));
+        const inCurrent =
+          dev.displayName.toLowerCase().includes(needle) ||
+          dev.id.toLowerCase().includes(needle) ||
+          (dev.location || '').toLowerCase().includes(needle) ||
+          (dev.spec || '').toLowerCase().includes(needle) ||
+          (dev.description || '').toLowerCase().includes(needle) ||
+          getDeviceTypeLabel(dev).toLowerCase().includes(needle);
+        return { matched: inCurrent || matchedOldNames.length > 0, matchedOldNames };
+      }
+
+      // ---------- TAB 1: DEVICES ----------
+      function renderDevicesTab() {
+        const racks = state.devices.filter(d => d.type === 'rack_cabinet');
+        const q = filters.deviceSearch;
+        const filtered = state.devices
+          .map(d => ({ dev: d, match: matchDeviceQuery(d, q) }))
+          .filter(item => {
+            if (!item.match.matched) return false;
+            if (filters.deviceType !== 'all' && item.dev.type !== filters.deviceType) return false;
+            if (filters.deviceRack !== 'all') {
+              if (item.dev.rackId !== filters.deviceRack && item.dev.id !== filters.deviceRack) return false;
+            }
+            return true;
+          });
+
+        const typeCountMap = {};
+        state.devices.forEach(d => { typeCountMap[d.type] = (typeCountMap[d.type] || 0) + 1; });
+
+        const typeOptions = BASE_TYPES.map(t =>
+          `<option value="${t.key}" ${filters.deviceType === t.key ? 'selected' : ''}>${esc(t.label)} (${typeCountMap[t.key] || 0})</option>`
+        ).join('');
+
+        const rackOptions = racks.map(r =>
+          `<option value="${esc(r.id)}" ${filters.deviceRack === r.id ? 'selected' : ''}>${esc(r.displayName)}</option>`
+        ).join('');
+
+        const rows = filtered.map(({ dev, match }) => {
+          const st = STATUS_META[dev.status] || STATUS_META.active;
+          const parent = dev.parentId ? getDevice(dev.parentId) : null;
+          const renameCount = getRenameCount(dev.id);
+          const impact = getDeviceImpact(dev.id);
+          const flash = getFlashClass(dev.id);
+          return `
+            <tr class="border-t border-[var(--border)] hover:bg-[color-mix(in_srgb,var(--primary)_4%,transparent)] transition-colors ${flash}">
+              <td class="py-3 px-3 align-top">
+                <div class="flex items-start gap-2">
+                  ${editBtnHtml(dev.id, `แก้ไขชื่อ ${dev.displayName}`)}
+                  <div class="min-w-0">
+                    <div class="font-semibold text-sm flex flex-wrap items-center gap-1.5">
+                      <span>${highlightText(dev.displayName, q)}</span>
+                      ${renameCount > 0 ? `<button type="button" data-jump-history="${esc(dev.id)}" class="badge badge-warning cursor-pointer hover:opacity-80" title="ดูประวัติการเปลี่ยนชื่อ">${ICONS.history} เปลี่ยนชื่อ ${renameCount}x</button>` : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-[var(--muted-foreground)]">
+                      <span class="mono inline-flex items-center gap-1 text-[var(--code-foreground,var(--primary))]" title="Device ID ภายใน ไม่เปลี่ยนแปลง">${ICONS.lock} ${highlightText(dev.id, q)}</span>
+                      ${parent ? `<span>ใน: <strong class="text-[var(--foreground)] font-medium">${esc(parent.displayName)}</strong></span>` : ''}
+                    </div>
+                    ${match.matchedOldNames.length > 0 ? `<div class="mt-1 text-xs text-[var(--warning)]">ตรงกับชื่อเดิม: ${match.matchedOldNames.map(n => `<span class="line-through">${highlightText(n, q)}</span>`).join(', ')}</div>` : ''}
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-3 align-top whitespace-nowrap">
+                <span class="badge badge-neutral">${esc(getDeviceTypeLabel(dev))}</span>
+              </td>
+              <td class="py-3 px-3 align-top text-xs">
+                <div class="text-[var(--foreground)]">${highlightText(dev.location || '-', q)}</div>
+                <div class="mono text-[var(--muted-foreground)] mt-0.5">${highlightText(dev.spec || '-', q)}</div>
+              </td>
+              <td class="py-3 px-3 align-top text-xs whitespace-nowrap">
+                <div class="flex flex-col gap-1">
+                  <span class="badge ${st.cls} w-fit">${st.label}</span>
+                  <span class="text-[var(--muted-foreground)]">${impact.linksTouched.length} ลิงก์${impact.children.length ? ` · ${impact.children.length} รายการย่อย` : ''}</span>
+                </div>
+              </td>
+              <td class="py-3 px-3 align-top text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button type="button" data-trace-id="${esc(dev.id)}" class="btn-secondary py-1 px-2 text-xs" title="ไล่เส้นทางสาย">Trace</button>
+                  <button type="button" data-edit-id="${esc(dev.id)}" class="btn-secondary py-1 px-2 text-xs">
+                    ${ICONS.pencil} Edit
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <section class="surface-card p-4 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              <div>
+                <h2 class="text-base font-bold">รายการอุปกรณ์ทั้งหมด (รองรับทั้ง 13+ ประเภท)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">กดไอคอนดินสอหรือปุ่ม Edit ที่อุปกรณ์ใดก็ได้เพื่อเปลี่ยนชื่อและรายละเอียด — ชื่อจะอัปเดตทุกหน้าทันที</p>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)]">แสดง <strong class="text-[var(--foreground)] mono">${filtered.length}</strong> จาก ${state.devices.length} รายการ</div>
+            </div>
+
+            <!-- Type Quick Chips -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              <button data-chip-type="all" class="px-2.5 py-1 rounded-full text-xs border cursor-pointer whitespace-nowrap ${filters.deviceType === 'all' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent font-semibold' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">ทั้งหมด (${state.devices.length})</button>
+              ${BASE_TYPES.map(t => {
+                const count = typeCountMap[t.key] || 0;
+                const active = filters.deviceType === t.key;
+                return `<button data-chip-type="${t.key}" class="px-2.5 py-1 rounded-full text-xs border cursor-pointer whitespace-nowrap ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent font-semibold' : 'border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">${esc(t.short)} ${count ? `(${count})` : ''}</button>`;
+              }).join('')}
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="device-filter-search" type="text" value="${esc(filters.deviceSearch)}" class="input-base" placeholder="กรองตามชื่อปัจจุบัน, ชื่อเดิม, Device ID, ชั้น..." />
+              <select id="device-filter-type" class="input-base">
+                <option value="all">ทุกประเภทอุปกรณ์</option>
+                ${typeOptions}
+              </select>
+              <select id="device-filter-rack" class="input-base">
+                <option value="all">ทุกตู้ Rack / นอกตู้</option>
+                ${rackOptions}
+              </select>
+            </div>
+
+            <!-- Table -->
+            <div class="overflow-x-auto border border-[var(--border)] rounded-xl">
+              <table class="w-full text-left border-collapse min-w-[680px]">
+                <thead class="bg-[var(--content,var(--background))] text-xs text-[var(--muted-foreground)]">
+                  <tr>
+                    <th class="py-2.5 px-3 font-semibold">Display Name / Device ID (คงที่)</th>
+                    <th class="py-2.5 px-3 font-semibold">ประเภท</th>
+                    <th class="py-2.5 px-3 font-semibold">สถานที่ / Spec</th>
+                    <th class="py-2.5 px-3 font-semibold">สถานะ & ลิงก์</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows || `<tr><td colspan="5" class="py-8 text-center text-sm text-[var(--muted-foreground)]">ไม่พบอุปกรณ์ที่ตรงกับเงื่อนไขการค้นหา</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }
+
+      // ---------- TAB 2: PORT MAPPING & LAN CABLES ----------
+      function renderEndpointPill(id) {
+        const d = getDevice(id);
+        if (!d) return `<span class="badge badge-error">${ICONS.alert} Missing ${esc(id)}</span>`;
+        const parent = d.parentId ? getDevice(d.parentId) : null;
+        return `
+          <div class="surface-sub p-2 flex items-start gap-2 min-w-[180px] flex-1 ${getFlashClass(d.id)}">
+            ${editBtnHtml(d.id, `แก้ไขชื่อ ${d.displayName}`)}
+            <div class="min-w-0 flex-1">
+              <div class="text-xs text-[var(--muted-foreground)]">${esc(getDeviceTypeLabel(d))}${parent ? ` · ${esc(parent.displayName)}` : ''}</div>
+              <div class="text-sm font-semibold truncate">${esc(d.displayName)}</div>
+              <div class="mono text-xs text-[var(--code-foreground,var(--primary))] flex items-center gap-1">${ICONS.lock} ${esc(d.id)}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderMappingTab() {
+        const q = filters.mappingSearch.trim().toLowerCase();
+        const filteredLinks = state.links.filter(l => {
+          if (!q) return true;
+          const parts = [getDevice(l.cableId), getDevice(l.fromId), getDevice(l.toId)].filter(Boolean);
+          return parts.some(d => matchDeviceQuery(d, q).matched) || (l.notes || '').toLowerCase().includes(q) || l.id.toLowerCase().includes(q);
+        });
+
+        const cards = filteredLinks.map(l => {
+          const cable = getDevice(l.cableId);
+          const flash = lastUpdatedIds.has(l.cableId) || lastUpdatedIds.has(l.fromId) || lastUpdatedIds.has(l.toId) ? 'flash-updated' : '';
+          const healthy = getDevice(l.cableId) && getDevice(l.fromId) && getDevice(l.toId);
+          return `
+            <div class="border border-[var(--border)] rounded-xl p-3 space-y-2.5 bg-[var(--background)] ${flash}">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="mono font-semibold text-[var(--muted-foreground)]">${esc(l.id)}</span>
+                  <span class="badge ${healthy ? 'badge-success' : 'badge-error'}">${healthy ? `${ICONS.check} ผูกด้วย ID คงที่ — ไม่ขาด` : `${ICONS.alert} ลิงก์ขาด`}</span>
+                  ${l.notes ? `<span class="text-[var(--muted-foreground)]">${esc(l.notes)}</span>` : ''}
+                </div>
+                <span class="mono text-[var(--muted-foreground)]">${esc(l.fromId)} → ${esc(l.cableId)} → ${esc(l.toId)}</span>
+              </div>
+
+              <div class="flex flex-col lg:flex-row lg:items-center gap-2">
+                ${renderEndpointPill(l.fromId)}
+
+                <div class="flex items-center justify-center lg:flex-col gap-1 px-2 py-1.5 rounded-lg border border-dashed border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_6%,transparent)] min-w-[200px] ${cable ? getFlashClass(cable.id) : ''}">
+                  <div class="flex items-center gap-1.5 w-full justify-between">
+                    <span class="text-xs font-medium text-[var(--primary)] flex items-center gap-1">${ICONS.link} สาย LAN</span>
+                    ${cable ? editBtnHtml(cable.id, `แก้ไขชื่อสาย ${cable.displayName}`) : ''}
+                  </div>
+                  <div class="w-full text-left">
+                    <div class="text-xs font-bold truncate">${cable ? esc(cable.displayName) : 'Missing Cable'}</div>
+                    <div class="mono text-xs text-[var(--muted-foreground)]">${cable ? esc(cable.id) : esc(l.cableId)} ${cable && cable.spec ? `· ${esc(cable.spec)}` : ''}</div>
+                  </div>
+                </div>
+
+                ${renderEndpointPill(l.toId)}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <section class="surface-card p-4 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div>
+                <h2 class="text-base font-bold">ตารางสาย LAN & Port Mapping (ID-Locked)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">ลองกดเปลี่ยนชื่อต้นทาง, ปลายทาง หรือสาย LAN — ชื่อใหม่จะอัปเดตทันทีโดยที่ <span class="mono">fromId → cableId → toId</span> ไม่เปลี่ยนแปลง</p>
+              </div>
+              <button id="btn-open-link" class="btn-primary whitespace-nowrap self-start sm:self-auto">
+                ${ICONS.plus} เพิ่มการเชื่อมต่อสาย
+              </button>
+            </div>
+
+            <input id="mapping-search" type="text" value="${esc(filters.mappingSearch)}" class="input-base" placeholder="ค้นหาลิงก์จากชื่อปัจจุบัน, ชื่อเดิม, Device ID, หรือชื่อสาย..." />
+
+            <div class="space-y-2.5">
+              ${cards || `<div class="py-8 text-center text-sm text-[var(--muted-foreground)]">ไม่พบการเชื่อมต่อที่ตรงกับการค้นหา</div>`}
+            </div>
+          </section>
+        `;
+      }
+
+      // ---------- TAB 3: RACK CABINET VIEW ----------
+      function renderRackTab() {
+        const racks = state.devices.filter(d => d.type === 'rack_cabinet');
+        if (!racks.find(r => r.id === filters.selectedRackId) && racks.length) {
+          filters.selectedRackId = racks[0].id;
+        }
+        const activeRack = getDevice(filters.selectedRackId);
+        const rackDevices = state.devices.filter(d => d.rackId === filters.selectedRackId && d.type !== 'switch_port' && d.type !== 'patch_panel_port' && d.type !== 'lan_cable');
+
+        const rackTabs = racks.map(r => `
+          <div class="flex items-center gap-1.5 rounded-lg border p-1 ${r.id === filters.selectedRackId ? 'border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_10%,transparent)]' : 'border-[var(--border)] bg-[var(--background)]'} ${getFlashClass(r.id)}">
+            <button data-select-rack="${esc(r.id)}" class="px-2.5 py-1 text-xs sm:text-sm font-semibold text-left cursor-pointer">
+              <div>${esc(r.displayName)}</div>
+              <div class="mono text-xs text-[var(--muted-foreground)] font-normal">${esc(r.id)} · ${esc(r.spec || '')}</div>
+            </button>
+            ${editBtnHtml(r.id, `แก้ไขชื่อตู้ ${r.displayName}`)}
+          </div>
+        `).join('');
+
+        const chassisItems = rackDevices.map(dev => {
+          const ports = state.devices.filter(p => p.parentId === dev.id && (p.type === 'switch_port' || p.type === 'patch_panel_port'));
+          const st = STATUS_META[dev.status] || STATUS_META.active;
+          return `
+            <div class="surface-card p-3 space-y-2.5 ${getFlashClass(dev.id)}">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="flex items-start gap-2 min-w-0">
+                  <span class="mono text-xs font-semibold px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] shrink-0">${esc(dev.rackU || 'U-Slot')}</span>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-bold text-sm">${esc(dev.displayName)}</span>
+                      <span class="badge badge-neutral">${esc(getDeviceTypeLabel(dev))}</span>
+                      <span class="badge ${st.cls}">${st.label}</span>
+                    </div>
+                    <div class="mono text-xs text-[var(--muted-foreground)] mt-0.5 flex flex-wrap items-center gap-2">
+                      <span class="inline-flex items-center gap-1 text-[var(--code-foreground,var(--primary))]">${ICONS.lock} ${esc(dev.id)}</span>
+                      <span>${esc(dev.spec || '')}</span>
+                    </div>
+                  </div>
+                </div>
+                ${editBtnHtml(dev.id, `แก้ไขชื่อ ${dev.displayName}`)}
+              </div>
+
+              ${ports.length > 0 ? `
+                <div class="pt-2 border-t border-[var(--border)]">
+                  <div class="text-xs text-[var(--muted-foreground)] mb-2">พอร์ตภายใน (${ports.length} พอร์ต — คลิกดินสอเพื่อเปลี่ยนชื่อเฉพาะพอร์ตได้):</div>
+                  <div class="flex flex-wrap gap-2">
+                    ${ports.map(p => {
+                      const connLink = state.links.find(l => l.fromId === p.id || l.toId === p.id);
+                      const peerId = connLink ? (connLink.fromId === p.id ? connLink.toId : connLink.fromId) : null;
+                      const peer = peerId ? getDevice(peerId) : null;
+                      return `
+                        <div class="port-pill ${getFlashClass(p.id)}">
+                          <div class="flex items-center justify-between gap-2 w-full">
+                            <span class="text-xs font-semibold truncate max-w-[130px]" title="${esc(p.displayName)}">${esc(p.displayName)}</span>
+                            ${editBtnHtml(p.id, `แก้ไขพอร์ต ${p.displayName}`)}
+                          </div>
+                          <span class="mono text-xs text-[var(--muted-foreground)]">${esc(p.id)}</span>
+                          ${peer ? `<span class="text-xs text-[var(--primary)] truncate max-w-[160px]" title="เชื่อมต่อกับ ${esc(peer.displayName)}">→ ${esc(peer.displayName)}</span>` : `<span class="text-xs text-[var(--muted-foreground)]">ว่าง</span>`}
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <section class="surface-card p-4 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold">มุมมองตู้ Rack Cabinet & พอร์ตอุปกรณ์</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">สามารถเปลี่ยนชื่อได้ทั้งตู้ Rack, อุปกรณ์ในตู้ และพอร์ตย่อยทุกช่อง (Switch Port / Patch Panel Port)</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">${rackTabs}</div>
+
+            ${activeRack ? `
+              <div class="rack-chassis space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-sm">${esc(activeRack.displayName)}</span>
+                    <span class="mono text-xs text-[var(--code-foreground,var(--primary))]">${ICONS.lock} ${esc(activeRack.id)}</span>
+                    <span class="text-xs text-[var(--muted-foreground)]">· ${esc(activeRack.location || '')}</span>
+                  </div>
+                  ${editBtnHtml(activeRack.id, `แก้ไขชื่อตู้ ${activeRack.displayName}`)}
+                </div>
+                <div class="space-y-2.5">${chassisItems || `<div class="text-sm text-[var(--muted-foreground)] py-6 text-center">ยังไม่มีอุปกรณ์ในตู้นี้</div>`}</div>
+              </div>
+            ` : ''}
+          </section>
+        `;
+      }
+
+      // ---------- TAB 4: END-TO-END TRACE / TOPOLOGY ----------
+      function buildTraceChain(startId) {
+        // BFS to collect all connected nodes and cables from startId
+        const visited = new Set([startId]);
+        const queue = [startId];
+        const chainLinks = [];
+        const usedLinkIds = new Set();
+
+        while (queue.length > 0) {
+          const cur = queue.shift();
+          // Find explicit links
+          state.links.forEach(l => {
+            if (usedLinkIds.has(l.id)) return;
+            if (l.fromId === cur || l.toId === cur) {
+              usedLinkIds.add(l.id);
+              chainLinks.push({ kind: 'cable', link: l, fromId: cur, toId: l.fromId === cur ? l.toId : l.fromId });
+              const next = l.fromId === cur ? l.toId : l.fromId;
+              if (!visited.has(next)) { visited.add(next); queue.push(next); }
+            }
+          });
+          // Also jump internal parent-child for ports inside same Switch / Patch Panel (only for switching/patching trace)
+          const curDev = getDevice(cur);
+          if (curDev && (curDev.type === 'switch_port' || curDev.type === 'patch_panel_port') && curDev.parentId) {
+            if (!visited.has(curDev.parentId)) {
+              visited.add(curDev.parentId);
+              // Do not fan out to ALL ports on the same switch to keep the trace focused!
+            }
+          }
+          // If user picked a Switch/PP/PC/Cable directly, connect to relevant children
+          if (cur === startId && curDev) {
+            if (curDev.type === 'lan_cable') {
+              const l = state.links.find(x => x.cableId === curDev.id);
+              if (l && !usedLinkIds.has(l.id)) {
+                usedLinkIds.add(l.id);
+                chainLinks.push({ kind: 'cable', link: l, fromId: l.fromId, toId: l.toId });
+                [l.fromId, l.toId].forEach(nid => { if (!visited.has(nid)) { visited.add(nid); queue.push(nid); } });
+              }
+            } else if (curDev.type === 'switch' || curDev.type === 'patch_panel') {
+              state.devices.filter(d => d.parentId === curDev.id).slice(0, 4).forEach(p => {
+                if (!visited.has(p.id)) {
+                  visited.add(p.id);
+                  chainLinks.push({ kind: 'internal', fromId: curDev.id, toId: p.id });
+                  queue.push(p.id);
+                }
+              });
+            }
+          }
+        }
+        return { nodes: Array.from(visited), edges: chainLinks };
+      }
+
+      function renderTopologyTab() {
+        const selectable = state.devices.filter(d => d.type !== 'rack_cabinet');
+        if (!getDevice(filters.traceStartId) && selectable.length) {
+          filters.traceStartId = selectable[0].id;
+        }
+        const trace = buildTraceChain(filters.traceStartId);
+        const startDev = getDevice(filters.traceStartId);
+
+        const options = selectable.map(d =>
+          `<option value="${esc(d.id)}" ${d.id === filters.traceStartId ? 'selected' : ''}>${esc(d.displayName)} — [${esc(getDeviceTypeLabel(d))}] (${esc(d.id)})</option>`
+        ).join('');
+
+        // Quick preset trace buttons
+        const presets = [
+          { id: 'DEV-PC-001', label: 'PC ฝ่ายบัญชี' },
+          { id: 'DEV-PRT-001', label: 'เครื่องพิมพ์ชั้น 1' },
+          { id: 'DEV-PC-002', label: 'PC ฝ่าย HR' },
+          { id: 'DEV-AP-001', label: 'Access Point ชั้น 2' },
+          { id: 'DEV-SRV-001', label: 'Server ERP' }
+        ].filter(p => getDevice(p.id));
+
+        const edgeRows = trace.edges.map(e => {
+          const fromDev = getDevice(e.fromId);
+          const toDev = getDevice(e.toId);
+          if (!fromDev || !toDev) return '';
+          if (e.kind === 'internal') {
+            return `
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2 surface-sub p-3">
+                <div class="flex items-center gap-2 min-w-0 flex-1 ${getFlashClass(fromDev.id)}">
+                  ${editBtnHtml(fromDev.id)}
+                  <div class="min-w-0">
+                    <div class="text-xs text-[var(--muted-foreground)]">${esc(getDeviceTypeLabel(fromDev))}</div>
+                    <div class="font-semibold text-sm truncate">${esc(fromDev.displayName)}</div>
+                  </div>
+                </div>
+                <span class="badge badge-neutral self-start sm:self-center">พอร์ตภายใน</span>
+                <div class="flex items-center gap-2 min-w-0 flex-1 ${getFlashClass(toDev.id)}">
+                  ${editBtnHtml(toDev.id)}
+                  <div class="min-w-0">
+                    <div class="text-xs text-[var(--muted-foreground)]">${esc(getDeviceTypeLabel(toDev))}</div>
+                    <div class="font-semibold text-sm truncate">${esc(toDev.displayName)}</div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+          const cable = getDevice(e.link.cableId);
+          return `
+            <div class="border border-[var(--border)] rounded-xl p-3 bg-[var(--background)] space-y-2">
+              <div class="flex flex-col lg:flex-row lg:items-center gap-2">
+                ${renderEndpointPill(fromDev.id)}
+                <div class="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_6%,transparent)] min-w-[200px] ${cable ? getFlashClass(cable.id) : ''}">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs text-[var(--primary)] font-medium">${ICONS.link} สาย: ${cable ? esc(cable.displayName) : esc(e.link.cableId)}</div>
+                    <div class="mono text-xs text-[var(--muted-foreground)]">${cable ? esc(cable.id) : ''} ${cable?.spec ? `· ${esc(cable.spec)}` : ''}</div>
+                  </div>
+                  ${cable ? editBtnHtml(cable.id, `แก้ไขชื่อสาย`) : ''}
+                </div>
+                ${renderEndpointPill(toDev.id)}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Also show parent Switch/PP context badges for nodes in trace
+        const contextParents = [];
+        trace.nodes.forEach(nid => {
+          const d = getDevice(nid);
+          if (d && d.parentId && !trace.nodes.includes(d.parentId)) {
+            const p = getDevice(d.parentId);
+            if (p && !contextParents.find(x => x.id === p.id)) contextParents.push(p);
+          }
+        });
+
+        return `
+          <section class="surface-card p-4 space-y-4">
+            <div>
+              <h2 class="text-base font-bold">Trace เส้นทางสาย LAN แบบ End-to-End</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">ตรวจสอบเส้นทางเชื่อมต่อตั้งแต่ปลายทางย้อนถึง Switch และทดลองเปลี่ยนชื่อทุกจุดในเส้นทางเพื่อยืนยันว่าความสัมพันธ์ไม่หาย</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs text-[var(--muted-foreground)] mr-1">เลือกด่วน:</span>
+              ${presets.map(p => `<button data-trace-preset="${esc(p.id)}" class="px-2.5 py-1 rounded-full text-xs border cursor-pointer ${filters.traceStartId === p.id ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent font-semibold' : 'border-[var(--border)] hover:border-[var(--primary)]'}">${esc(p.label)}</button>`).join('')}
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+              <label for="trace-select" class="text-xs font-semibold whitespace-nowrap">จุดเริ่มต้น Trace:</label>
+              <select id="trace-select" class="input-base flex-1">${options}</select>
+            </div>
+
+            ${startDev ? `
+              <div class="surface-sub p-3 flex flex-wrap items-center justify-between gap-2 ${getFlashClass(startDev.id)}">
+                <div class="flex items-center gap-2">
+                  ${editBtnHtml(startDev.id)}
+                  <div>
+                    <div class="text-sm font-bold">${esc(startDev.displayName)} <span class="badge badge-primary ml-1">${esc(getDeviceTypeLabel(startDev))}</span></div>
+                    <div class="mono text-xs text-[var(--muted-foreground)]">${esc(startDev.id)} · พบอุปกรณ์ในเส้นทาง ${trace.nodes.length} จุด · ${trace.edges.length} ช่วงการเชื่อมต่อ</div>
+                  </div>
+                </div>
+                <span class="badge badge-success">${ICONS.check} ID-Linked Chain Verified</span>
+              </div>
+            ` : ''}
+
+            ${contextParents.length ? `
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="text-[var(--muted-foreground)]">อุปกรณ์แม่ในเส้นทางนี้:</span>
+                ${contextParents.map(p => `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] ${getFlashClass(p.id)}">
+                    <strong>${esc(p.displayName)}</strong>
+                    <span class="mono text-[var(--muted-foreground)]">(${esc(p.id)})</span>
+                    ${editBtnHtml(p.id)}
+                  </span>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div class="space-y-2.5">
+              ${edgeRows || `<div class="py-8 text-center text-sm text-[var(--muted-foreground)]">อุปกรณ์นี้ยังไม่มีสาย LAN เชื่อมต่ออยู่</div>`}
+            </div>
+          </section>
+        `;
+      }
+
+      // ---------- TAB 5: AUDIT HISTORY & OLD/NEW NAME SEARCH ----------
+      function renderHistoryTab() {
+        const q = filters.historySearch.trim().toLowerCase();
+        const filtered = state.auditLog.filter(entry => {
+          if (filters.historyRenameOnly && entry.oldDisplayName === entry.newDisplayName) return false;
+          if (filters.historyType !== 'all' && entry.deviceType !== filters.historyType) return false;
+          if (!q) return true;
+          const dev = getDevice(entry.deviceId);
+          return (
+            entry.deviceId.toLowerCase().includes(q) ||
+            (entry.oldDisplayName || '').toLowerCase().includes(q) ||
+            (entry.newDisplayName || '').toLowerCase().includes(q) ||
+            (entry.actor || '').toLowerCase().includes(q) ||
+            (entry.reason || '').toLowerCase().includes(q) ||
+            (dev && dev.displayName.toLowerCase().includes(q)) ||
+            getTypeInfo(entry.deviceType).label.toLowerCase().includes(q)
+          );
+        });
+
+        const rows = filtered.map(entry => {
+          const dev = getDevice(entry.deviceId);
+          const isRename = entry.oldDisplayName !== entry.newDisplayName;
+          const extraChanges = (entry.changedFields || []).filter(f => f.field !== 'displayName');
+          const canRevert = isRename && dev && dev.displayName !== entry.oldDisplayName;
+          return `
+            <tr class="border-t border-[var(--border)] hover:bg-[color-mix(in_srgb,var(--primary)_4%,transparent)]">
+              <td class="py-3 px-3 align-top text-xs whitespace-nowrap">
+                <div class="font-medium">${esc(formatThaiDateTime(entry.timestamp))}</div>
+                <div class="mono text-[var(--muted-foreground)] mt-0.5">${esc(entry.logId)}</div>
+              </td>
+              <td class="py-3 px-3 align-top text-xs">
+                <div class="font-semibold">${highlightText(entry.actor, q)}</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">${highlightText(entry.reason || '—', q)}</div>
+              </td>
+              <td class="py-3 px-3 align-top text-xs">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="badge badge-neutral">${esc(dev ? getDeviceTypeLabel(dev) : getTypeInfo(entry.deviceType).label)}</span>
+                  <span class="mono text-[var(--code-foreground,var(--primary))]">${highlightText(entry.deviceId, q)}</span>
+                </div>
+                ${dev ? `<div class="text-[var(--muted-foreground)] mt-0.5">ชื่อปัจจุบัน: <strong class="text-[var(--foreground)]">${highlightText(dev.displayName, q)}</strong></div>` : ''}
+              </td>
+              <td class="py-3 px-3 align-top text-xs">
+                ${isRename ? `
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded bg-[color-mix(in_srgb,var(--error)_10%,transparent)] text-[var(--error)] line-through">${highlightText(entry.oldDisplayName, q)}</span>
+                    ${ICONS.arrowRight}
+                    <span class="px-2 py-0.5 rounded bg-[color-mix(in_srgb,var(--success)_12%,transparent)] text-[var(--success)] font-semibold">${highlightText(entry.newDisplayName, q)}</span>
+                  </div>
+                ` : `<span class="badge badge-neutral">แก้ไขรายละเอียด (ไม่เปลี่ยนชื่อ)</span>`}
+                ${extraChanges.length ? `
+                  <div class="mt-1 space-y-0.5 text-[var(--muted-foreground)]">
+                    ${extraChanges.map(f => `<div>• ${esc(f.label)}: "${esc(f.oldVal || '—')}" → "${esc(f.newVal || '—')}"</div>`).join('')}
+                  </div>
+                ` : ''}
+              </td>
+              <td class="py-3 px-3 align-top text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  ${canRevert ? `<button type="button" data-revert-log="${esc(entry.logId)}" class="btn-secondary py-1 px-2 text-xs" title="ย้อนกลับเป็นชื่อเดิม">${ICONS.revert} ย้อนชื่อ</button>` : ''}
+                  ${dev ? `<button type="button" data-edit-id="${esc(dev.id)}" class="btn-secondary py-1 px-2 text-xs">${ICONS.pencil} Edit</button>` : ''}
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <section class="surface-card p-4 space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              <div>
+                <h2 class="text-base font-bold">ประวัติการเปลี่ยนชื่อ & ค้นหาย้อนหลัง (Audit Log)</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">ค้นหาได้ทั้ง<strong>ชื่อเดิม</strong>และ<strong>ชื่อใหม่</strong> เช่น ลองพิมพ์ <span class="mono font-semibold text-[var(--foreground)]">SW-OLD-01</span>, <span class="mono font-semibold text-[var(--foreground)]">เครื่องพิมพ์บัญชีเก่า</span>, <span class="mono font-semibold text-[var(--foreground)]">LAN-ACC-TEMP</span></p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-export-csv" class="btn-secondary text-xs py-1.5">${ICONS.download} CSV</button>
+                <button id="btn-export-json" class="btn-secondary text-xs py-1.5">${ICONS.download} JSON</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="history-search" type="text" value="${esc(filters.historySearch)}" class="input-base sm:col-span-2" placeholder="ค้นหาชื่อเดิม, ชื่อใหม่, Device ID, ผู้แก้ไข, หรือเหตุผล..." />
+              <select id="history-type" class="input-base">
+                <option value="all">ทุกประเภทอุปกรณ์</option>
+                ${BASE_TYPES.map(t => `<option value="${t.key}" ${filters.historyType === t.key ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input id="history-rename-only" type="checkbox" ${filters.historyRenameOnly ? 'checked' : ''} class="accent-[var(--primary)]" />
+                แสดงเฉพาะรายการที่มีการเปลี่ยนชื่อ
+              </label>
+              <span class="text-[var(--muted-foreground)]">พบ <strong class="mono text-[var(--foreground)]">${filtered.length}</strong> จาก ${state.auditLog.length} ประวัติ</span>
+            </div>
+
+            <div class="overflow-x-auto border border-[var(--border)] rounded-xl">
+              <table class="w-full text-left border-collapse min-w-[760px]">
+                <thead class="bg-[var(--content,var(--background))] text-xs text-[var(--muted-foreground)]">
+                  <tr>
+                    <th class="py-2.5 px-3 font-semibold">วัน-เวลา</th>
+                    <th class="py-2.5 px-3 font-semibold">ผู้แก้ไข / เหตุผล</th>
+                    <th class="py-2.5 px-3 font-semibold">อุปกรณ์ & Device ID</th>
+                    <th class="py-2.5 px-3 font-semibold">การเปลี่ยนแปลง (ชื่อเดิม → ชื่อใหม่)</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows || `<tr><td colspan="5" class="py-8 text-center text-sm text-[var(--muted-foreground)]">ไม่พบประวัติที่ตรงกับคำค้นหา</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `;
+      }
+
+      // Main Render
+      function render() {
+        renderHeaderAndKPIs();
+        const container = document.getElementById('view-container');
+        if (activeTab === 'devices') container.innerHTML = renderDevicesTab();
+        else if (activeTab === 'mapping') container.innerHTML = renderMappingTab();
+        else if (activeTab === 'rack') container.innerHTML = renderRackTab();
+        else if (activeTab === 'topology') container.innerHTML = renderTopologyTab();
+        else if (activeTab === 'history') container.innerHTML = renderHistoryTab();
+        bindViewEvents();
+      }
+
+      // Edit Modal Logic
+      function openEditModal(deviceId) {
+        const dev = getDevice(deviceId);
+        if (!dev) return;
+        editingDeviceId = deviceId;
+
+        document.getElementById('edit-device-id').textContent = dev.id;
+        document.getElementById('edit-device-type').textContent = getDeviceTypeLabel(dev);
+        document.getElementById('edit-display-name').value = dev.displayName;
+        document.getElementById('edit-location').value = dev.location || '';
+        document.getElementById('edit-status').value = dev.status || 'active';
+        document.getElementById('edit-spec').value = dev.spec || '';
+        document.getElementById('edit-description').value = dev.description || '';
+        document.getElementById('edit-reason').value = '';
+
+        const parentEl = document.getElementById('edit-parent-info');
+        if (dev.parentId && getDevice(dev.parentId)) {
+          const p = getDevice(dev.parentId);
+          parentEl.classList.remove('hidden');
+          parentEl.innerHTML = `สังกัดอุปกรณ์แม่: <strong>${esc(p.displayName)}</strong> (<span class="mono">${esc(p.id)}</span>)`;
+        } else {
+          parentEl.classList.add('hidden');
+        }
+
+        const oldNames = getOldNames(dev.id);
+        document.getElementById('edit-old-name-hint').innerHTML = oldNames.length
+          ? `ชื่อเดิมก่อนหน้า: ${oldNames.map(n => `<span class="line-through">${esc(n)}</span>`).join(', ')}`
+          : 'ยังไม่เคยมีการเปลี่ยนชื่อ';
+
+        const impact = getDeviceImpact(dev.id);
+        document.getElementById('edit-impact-box').innerHTML = `
+          <div class="font-semibold flex items-center gap-1.5 text-[var(--success)]">${ICONS.check} ปลอดภัย: ความสัมพันธ์ทั้งหมดจะไม่สูญหาย</div>
+          <div class="text-[var(--muted-foreground)]">
+            เมื่อบันทึก ระบบจะอัปเดตชื่อใหม่ใน <strong>ทุกหน้าที่เกี่ยวข้องอัตโนมัติ</strong> (รายการอุปกรณ์, Port Mapping ${impact.linksTouched.length} ลิงก์, ตู้ Rack, Trace เส้นทาง${impact.children.length ? `, และรายการย่อย ${impact.children.length} รายการ` : ''}) โดยคง <span class="mono font-semibold text-[var(--foreground)]">${esc(dev.id)}</span> ไว้เหมือนเดิม
+          </div>
+        `;
+
+        const hist = getDeviceHistory(dev.id).slice(0, 3);
+        const histBox = document.getElementById('edit-mini-history');
+        if (hist.length) {
+          histBox.innerHTML = `
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">ประวัติล่าสุดของอุปกรณ์นี้:</div>
+            <div class="space-y-1">
+              ${hist.map(h => `
+                <div class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] flex flex-wrap items-center justify-between gap-1">
+                  <span>${h.oldDisplayName !== h.newDisplayName ? `<span class="line-through text-[var(--muted-foreground)]">${esc(h.oldDisplayName)}</span> → <strong>${esc(h.newDisplayName)}</strong>` : 'แก้ไขรายละเอียด'}</span>
+                  <span class="text-[var(--muted-foreground)]">${esc(h.actor)} · ${esc(formatThaiDateTime(h.timestamp))}</span>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else {
+          histBox.innerHTML = '';
+        }
+
+        document.getElementById('edit-modal').classList.remove('hidden');
+        setTimeout(() => {
+          const input = document.getElementById('edit-display-name');
+          input.focus();
+          input.select();
+        }, 40);
+      }
+
+      function closeEditModal() {
+        document.getElementById('edit-modal').classList.add('hidden');
+        editingDeviceId = null;
+      }
+
+      function applyDeviceUpdate(deviceId, updates, reasonText) {
+        const dev = getDevice(deviceId);
+        if (!dev) return;
+
+        const fieldDefs = [
+          { key: 'displayName', label: 'Display Name' },
+          { key: 'location', label: 'สถานที่' },
+          { key: 'status', label: 'สถานะ' },
+          { key: 'spec', label: 'IP / Spec' },
+          { key: 'description', label: 'รายละเอียด' }
+        ];
+
+        const changedFields = [];
+        const oldDisplayName = dev.displayName;
+        const newDisplayName = updates.displayName.trim();
+
+        fieldDefs.forEach(f => {
+          const oldVal = (dev[f.key] || '').trim();
+          const newVal = (updates[f.key] || '').trim();
+          if (oldVal !== newVal) {
+            changedFields.push({ field: f.key, label: f.label, oldVal, newVal });
+            dev[f.key] = newVal;
+          }
+        });
+
+        if (changedFields.length === 0) {
+          showToast('ไม่มีการเปลี่ยนแปลง', 'ข้อมูลเหมือนเดิมทุกช่อง', 'warning');
+          return false;
+        }
+
+        const logId = `AUD-${state.nextSeq.audit++}`;
+        state.auditLog.unshift({
+          logId,
+          deviceId: dev.id,
+          deviceType: dev.type,
+          oldDisplayName,
+          newDisplayName,
+          changedFields,
+          actor: currentActor,
+          timestamp: new Date().toISOString(),
+          reason: (reasonText || '').trim() || (oldDisplayName !== newDisplayName ? 'แก้ไขชื่ออุปกรณ์หน้างาน' : 'อัปเดตรายละเอียดอุปกรณ์')
+        });
+
+        saveState();
+        flashIds([dev.id]);
+        render();
+
+        if (oldDisplayName !== newDisplayName) {
+          showToast(
+            `เปลี่ยนชื่อสำเร็จ: "${oldDisplayName}" → "${newDisplayName}"`,
+            `ID: ${dev.id} คงเดิม · อัปเดตทุกหน้าและบันทึกประวัติ (${logId}) โดย ${currentActor}`,
+            'success'
+          );
+        } else {
+          showToast(
+            `อัปเดตรายละเอียด "${dev.displayName}" สำเร็จ`,
+            `ID: ${dev.id} · บันทึกประวัติ (${logId}) แล้ว`,
+            'success'
+          );
+        }
+        return true;
+      }
+
+      // Create Device Modal
+      function openCreateModal() {
+        const typeSel = document.getElementById('create-type');
+        typeSel.innerHTML = BASE_TYPES.map(t => `<option value="${t.key}">${esc(t.label)}</option>`).join('');
+        updateCreateParentOptions();
+        document.getElementById('create-form').reset();
+        document.getElementById('create-custom-type-wrap').classList.add('hidden');
+        document.getElementById('create-modal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('create-name').focus(), 40);
+      }
+
+      function updateCreateParentOptions() {
+        const typeKey = document.getElementById('create-type').value;
+        const customWrap = document.getElementById('create-custom-type-wrap');
+        const parentWrap = document.getElementById('create-parent-wrap');
+        const parentSel = document.getElementById('create-parent');
+
+        if (typeKey === 'other') customWrap.classList.remove('hidden');
+        else customWrap.classList.add('hidden');
+
+        if (typeKey === 'switch_port') {
+          parentWrap.classList.remove('hidden');
+          parentSel.innerHTML = state.devices.filter(d => d.type === 'switch').map(d => `<option value="${esc(d.id)}">${esc(d.displayName)} (${esc(d.id)})</option>`).join('');
+        } else if (typeKey === 'patch_panel_port') {
+          parentWrap.classList.remove('hidden');
+          parentSel.innerHTML = state.devices.filter(d => d.type === 'patch_panel').map(d => `<option value="${esc(d.id)}">${esc(d.displayName)} (${esc(d.id)})</option>`).join('');
+        } else if (['switch', 'patch_panel', 'server', 'router', 'other'].includes(typeKey)) {
+          parentWrap.classList.remove('hidden');
+          parentSel.innerHTML = `<option value="">— ไม่อยู่ในตู้ Rack —</option>` +
+            state.devices.filter(d => d.type === 'rack_cabinet').map(d => `<option value="${esc(d.id)}">${esc(d.displayName)} (${esc(d.id)})</option>`).join('');
+        } else {
+          parentWrap.classList.add('hidden');
+        }
+      }
+
+      // Create Link Modal
+      function openLinkModal() {
+        const endpoints = state.devices.filter(d => d.type !== 'lan_cable' && d.type !== 'rack_cabinet');
+        const opts = endpoints.map(d => `<option value="${esc(d.id)}">${esc(d.displayName)} — [${esc(getDeviceTypeLabel(d))}] (${esc(d.id)})</option>`).join('');
+        document.getElementById('link-from').innerHTML = opts;
+        document.getElementById('link-to').innerHTML = opts;
+        if (endpoints.length > 1) document.getElementById('link-to').selectedIndex = 1;
+        document.getElementById('link-form').reset();
+        document.getElementById('link-modal').classList.remove('hidden');
+      }
+
+      // Global Search Dropdown
+      function renderGlobalSearch() {
+        const input = document.getElementById('global-search');
+        const clearBtn = document.getElementById('global-search-clear');
+        const box = document.getElementById('global-search-results');
+        const q = input.value.trim();
+
+        if (!q) {
+          clearBtn.classList.add('hidden');
+          box.classList.add('hidden');
+          return;
+        }
+        clearBtn.classList.remove('hidden');
+
+        const matches = state.devices
+          .map(d => ({ dev: d, m: matchDeviceQuery(d, q) }))
+          .filter(x => x.m.matched)
+          .slice(0, 12);
+
+        if (matches.length === 0) {
+          box.innerHTML = `<div class="p-3 text-xs text-[var(--muted-foreground)] text-center">ไม่พบอุปกรณ์ทั้งจากชื่อปัจจุบัน, ชื่อเดิม หรือ Device ID สำหรับ "${esc(q)}"</div>`;
+        } else {
+          box.innerHTML = matches.map(({ dev, m }) => `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-lg hover:bg-[var(--background)] border border-transparent hover:border-[var(--border)]">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                  <span>${highlightText(dev.displayName, q)}</span>
+                  <span class="badge badge-neutral">${esc(getDeviceTypeLabel(dev))}</span>
+                  ${m.matchedOldNames.length ? `<span class="badge badge-warning">พบจากชื่อเดิม: ${m.matchedOldNames.map(n => highlightText(n, q)).join(', ')}</span>` : ''}
+                </div>
+                <div class="mono text-xs text-[var(--muted-foreground)]">${ICONS.lock} ${highlightText(dev.id, q)} · ${esc(dev.location || '')}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-gs-history="${esc(dev.id)}" class="btn-secondary py-1 px-2 text-xs">ประวัติ</button>
+                <button type="button" data-edit-id="${esc(dev.id)}" class="btn-primary py-1 px-2 text-xs">${ICONS.pencil} Edit</button>
+              </div>
+            </div>
+          `).join('');
+        }
+        box.classList.remove('hidden');
+      }
+
+      // Export Helpers
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportHistoryCSV() {
+        const headers = ['logId', 'timestamp', 'actor', 'deviceId', 'deviceType', 'oldDisplayName', 'newDisplayName', 'reason'];
+        const csvLines = [headers.join(',')];
+        state.auditLog.forEach(l => {
+          const vals = headers.map(h => `"${String(l[h] ?? '').replace(/"/g, '""')}"`);
+          csvLines.push(vals.join(','));
+        });
+        downloadFile('device-rename-history.csv', '\uFEFF' + csvLines.join('\n'), 'text/csv;charset=utf-8;');
+        showToast('ส่งออกไฟล์ CSV แล้ว', 'device-rename-history.csv');
+      }
+
+      function exportHistoryJSON() {
+        downloadFile('device-rename-history.json', JSON.stringify(state.auditLog, null, 2), 'application/json;charset=utf-8;');
+        showToast('ส่งออกไฟล์ JSON แล้ว', 'device-rename-history.json');
+      }
+
+      // Bind dynamic view events
+      function bindViewEvents() {
+        const ds = document.getElementById('device-filter-search');
+        if (ds) ds.addEventListener('input', e => {
+          filters.deviceSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const el = document.getElementById('device-filter-search');
+          if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        });
+
+        const dt = document.getElementById('device-filter-type');
+        if (dt) dt.addEventListener('change', e => { filters.deviceType = e.target.value; render(); });
+
+        const dr = document.getElementById('device-filter-rack');
+        if (dr) dr.addEventListener('change', e => { filters.deviceRack = e.target.value; render(); });
+
+        document.querySelectorAll('[data-chip-type]').forEach(btn => {
+          btn.addEventListener('click', () => { filters.deviceType = btn.dataset.chipType; render(); });
+        });
+
+        const ms = document.getElementById('mapping-search');
+        if (ms) ms.addEventListener('input', e => {
+          filters.mappingSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const el = document.getElementById('mapping-search');
+          if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        });
+
+        const openLinkBtn = document.getElementById('btn-open-link');
+        if (openLinkBtn) openLinkBtn.addEventListener('click', openLinkModal);
+
+        document.querySelectorAll('[data-select-rack]').forEach(btn => {
+          btn.addEventListener('click', () => { filters.selectedRackId = btn.dataset.selectRack; render(); });
+        });
+
+        const traceSel = document.getElementById('trace-select');
+        if (traceSel) traceSel.addEventListener('change', e => { filters.traceStartId = e.target.value; render(); });
+
+        document.querySelectorAll('[data-trace-preset]').forEach(btn => {
+          btn.addEventListener('click', () => { filters.traceStartId = btn.dataset.tracePreset; render(); });
+        });
+
+        const hs = document.getElementById('history-search');
+        if (hs) hs.addEventListener('input', e => {
+          filters.historySearch = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const el = document.getElementById('history-search');
+          if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+        });
+
+        const ht = document.getElementById('history-type');
+        if (ht) ht.addEventListener('change', e => { filters.historyType = e.target.value; render(); });
+
+        const hr = document.getElementById('history-rename-only');
+        if (hr) hr.addEventListener('change', e => { filters.historyRenameOnly = e.target.checked; render(); });
+
+        const expCsv = document.getElementById('btn-export-csv');
+        if (expCsv) expCsv.addEventListener('click', exportHistoryCSV);
+        const expJson = document.getElementById('btn-export-json');
+        if (expJson) expJson.addEventListener('click', exportHistoryJSON);
+      }
+
+      // Global Delegated Clicks
+      document.addEventListener('click', e => {
+        const editBtn = e.target.closest('[data-edit-id]');
+        if (editBtn) {
+          document.getElementById('global-search-results').classList.add('hidden');
+          openEditModal(editBtn.dataset.editId);
+          return;
+        }
+        const traceBtn = e.target.closest('[data-trace-id]');
+        if (traceBtn) {
+          filters.traceStartId = traceBtn.dataset.traceId;
+          activeTab = 'topology';
+          render();
+          return;
+        }
+        const jumpHistBtn = e.target.closest('[data-jump-history], [data-gs-history]');
+        if (jumpHistBtn) {
+          const id = jumpHistBtn.dataset.jumpHistory || jumpHistBtn.dataset.gsHistory;
+          filters.historySearch = id;
+          activeTab = 'history';
+          document.getElementById('global-search-results').classList.add('hidden');
+          render();
+          return;
+        }
+        const revertBtn = e.target.closest('[data-revert-log]');
+        if (revertBtn) {
+          const entry = state.auditLog.find(l => l.logId === revertBtn.dataset.revertLog);
+          if (!entry) return;
+          const dev = getDevice(entry.deviceId);
+          if (!dev) return;
+          applyDeviceUpdate(dev.id, {
+            displayName: entry.oldDisplayName,
+            location: dev.location,
+            status: dev.status,
+            spec: dev.spec,
+            description: dev.description
+          }, `ย้อนกลับเป็นชื่อเดิมจากรายการ ${entry.logId}`);
+          return;
+        }
+        const tabBtn = e.target.closest('.tab-btn');
+        if (tabBtn) {
+          activeTab = tabBtn.dataset.tab;
+          render();
+          return;
+        }
+        if (!e.target.closest('#global-search') && !e.target.closest('#global-search-results')) {
+          document.getElementById('global-search-results').classList.add('hidden');
+        }
+      });
+
+      // Static Event Listeners
+      document.getElementById('global-search').addEventListener('input', renderGlobalSearch);
+      document.getElementById('global-search').addEventListener('focus', renderGlobalSearch);
+      document.getElementById('global-search-clear').addEventListener('click', () => {
+        document.getElementById('global-search').value = '';
+        renderGlobalSearch();
+      });
+
+      document.getElementById('actor-select').addEventListener('change', e => {
+        if (e.target.value === '__custom__') {
+          document.getElementById('custom-actor-input').value = '';
+          document.getElementById('actor-modal').classList.remove('hidden');
+          setTimeout(() => document.getElementById('custom-actor-input').focus(), 40);
+        } else {
+          currentActor = e.target.value;
+        }
+      });
+
+      document.getElementById('actor-cancel').addEventListener('click', () => {
+        document.getElementById('actor-modal').classList.add('hidden');
+        document.getElementById('actor-select').value = currentActor;
+      });
+      document.getElementById('actor-save').addEventListener('click', () => {
+        const val = document.getElementById('custom-actor-input').value.trim();
+        if (val) {
+          const sel = document.getElementById('actor-select');
+          let existing = Array.from(sel.options).find(o => o.value === val);
+          if (!existing) {
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = val;
+            sel.insertBefore(opt, sel.lastElementChild);
+          }
+          sel.value = val;
+          currentActor = val;
+        }
+        document.getElementById('actor-modal').classList.add('hidden');
+      });
+
+      document.getElementById('edit-modal-close').addEventListener('click', closeEditModal);
+      document.getElementById('edit-cancel-btn').addEventListener('click', closeEditModal);
+      document.getElementById('edit-modal').addEventListener('click', e => { if (e.target.id === 'edit-modal') closeEditModal(); });
+      document.getElementById('edit-form').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!editingDeviceId) return;
+        const ok = applyDeviceUpdate(editingDeviceId, {
+          displayName: document.getElementById('edit-display-name').value,
+          location: document.getElementById('edit-location').value,
+          status: document.getElementById('edit-status').value,
+          spec: document.getElementById('edit-spec').value,
+          description: document.getElementById('edit-description').value
+        }, document.getElementById('edit-reason').value);
+        if (ok) closeEditModal();
+      });
+
+      document.getElementById('btn-open-create').addEventListener('click', openCreateModal);
+      document.getElementById('create-type').addEventListener('change', updateCreateParentOptions);
+      document.getElementById('create-modal-close').addEventListener('click', () => document.getElementById('create-modal').classList.add('hidden'));
+      document.getElementById('create-cancel-btn').addEventListener('click', () => document.getElementById('create-modal').classList.add('hidden'));
+      document.getElementById('create-modal').addEventListener('click', e => { if (e.target.id === 'create-modal') e.target.classList.add('hidden'); });
+      document.getElementById('create-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const typeKey = document.getElementById('create-type').value;
+        const customType = typeKey === 'other' ? (document.getElementById('create-custom-type').value.trim() || 'Network Device') : undefined;
+        const parentVal = !document.getElementById('create-parent-wrap').classList.contains('hidden') ? document.getElementById('create-parent').value : '';
+        const newId = generateDeviceId(typeKey);
+        const name = document.getElementById('create-name').value.trim();
+
+        const newDev = {
+          id: newId,
+          type: typeKey,
+          customType,
+          displayName: name,
+          location: document.getElementById('create-location').value.trim(),
+          spec: document.getElementById('create-spec').value.trim(),
+          status: 'active',
+          description: document.getElementById('create-description').value.trim(),
+          parentId: parentVal || null,
+          rackId: parentVal ? (getDevice(parentVal)?.type === 'rack_cabinet' ? parentVal : (getDevice(parentVal)?.rackId || null)) : null,
+          rackU: ['switch', 'patch_panel', 'server', 'router', 'other'].includes(typeKey) && parentVal ? 'New U' : null
+        };
+
+        state.devices.unshift(newDev);
+        state.auditLog.unshift({
+          logId: `AUD-${state.nextSeq.audit++}`,
+          deviceId: newId,
+          deviceType: typeKey,
+          oldDisplayName: name,
+          newDisplayName: name,
+          changedFields: [{ field: 'created', label: 'สร้างอุปกรณ์', oldVal: '—', newVal: name }],
+          actor: currentActor,
+          timestamp: new Date().toISOString(),
+          reason: 'เพิ่มอุปกรณ์ใหม่เข้าระบบ'
+        });
+
+        saveState();
+        flashIds([newId]);
+        document.getElementById('create-modal').classList.add('hidden');
+        render();
+        showToast(`สร้างอุปกรณ์ "${name}" แล้ว`, `Device ID: ${newId} (เปลี่ยนชื่อได้ทุกเวลา)`);
+      });
+
+      document.getElementById('link-modal-close').addEventListener('click', () => document.getElementById('link-modal').classList.add('hidden'));
+      document.getElementById('link-cancel-btn').addEventListener('click', () => document.getElementById('link-modal').classList.add('hidden'));
+      document.getElementById('link-modal').addEventListener('click', e => { if (e.target.id === 'link-modal') e.target.classList.add('hidden'); });
+      document.getElementById('link-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const fromId = document.getElementById('link-from').value;
+        const toId = document.getElementById('link-to').value;
+        if (fromId === toId) {
+          showToast('ไม่สามารถเชื่อมอุปกรณ์เข้าหาตัวเองได้', 'กรุณาเลือกต้นทางและปลายทางต่างกัน', 'warning');
+          return;
+        }
+        const cableId = generateDeviceId('lan_cable');
+        const cableName = document.getElementById('link-cable-name').value.trim();
+        const cableSpec = document.getElementById('link-cable-spec').value.trim();
+        state.devices.push({
+          id: cableId,
+          type: 'lan_cable',
+          displayName: cableName,
+          location: 'เชื่อมระหว่างอุปกรณ์',
+          spec: cableSpec || 'CAT6',
+          status: 'active',
+          description: document.getElementById('link-notes').value.trim(),
+          parentId: null,
+          rackId: null
+        });
+        const linkId = `LNK-${String(state.nextSeq.link++).padStart(3, '0')}`;
+        state.links.unshift({
+          id: linkId,
+          cableId,
+          fromId,
+          toId,
+          notes: document.getElementById('link-notes').value.trim()
+        });
+        saveState();
+        flashIds([cableId, fromId, toId]);
+        document.getElementById('link-modal').classList.add('hidden');
+        render();
+        showToast(`เพิ่มลิงก์ "${cableName}" แล้ว`, `${fromId} → ${cableId} → ${toId}`);
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        state = createSeedData();
+        saveState();
+        filters.selectedRackId = state.devices.find(d => d.type === 'rack_cabinet')?.id || '';
+        filters.traceStartId = 'DEV-PC-001';
+        render();
+        showToast('รีเซ็ตข้อมูลตัวอย่างแล้ว', 'โหลดอุปกรณ์ทั้ง 13+ ประเภทและประวัติตัวอย่างใหม่', 'primary');
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeEditModal();
+          document.getElementById('create-modal').classList.add('hidden');
+          document.getElementById('link-modal').classList.add('hidden');
+          document.getElementById('actor-modal').classList.add('hidden');
+          document.getElementById('global-search-results').classList.add('hidden');
+        }
+      });
+
+
+      // Theme Toggle (Light / Dark)
+      const THEME_KEY = "udr_theme_v1";
+      const SUN_ICON = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+      const MOON_ICON = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+      function applyTheme(t) {
+        document.documentElement.setAttribute("data-theme", t);
+        const btn = document.getElementById("btn-theme-toggle");
+        if (btn) btn.innerHTML = t === "dark" ? SUN_ICON : MOON_ICON;
+        try { localStorage.setItem(THEME_KEY, t); } catch (_) {}
+      }
+      let initialTheme = "light";
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === "light" || saved === "dark") initialTheme = saved;
+        else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) initialTheme = "dark";
+      } catch (_) {}
+      applyTheme(initialTheme);
+      document.getElementById("btn-theme-toggle").addEventListener("click", () => {
+        const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+        applyTheme(cur === "dark" ? "light" : "dark");
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
